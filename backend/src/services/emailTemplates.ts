@@ -84,16 +84,3 @@ export const welcomeEmail = (firstName: string, url: string) =>
       '- Regards TravelEase',
     ],
   });
-
-export const passwordResetEmail = (firstName: string, url: string) =>
-  render({
-    subject: 'Reset your TravelEase password (valid for 10 minutes)',
-    paragraphsBefore: [
-      `Hi ${firstName},`,
-      'Forgot your password? Use the button below to choose a new one. The link works for 10 minutes.',
-    ],
-    button: { label: 'Reset Password', url },
-    paragraphsAfter: [
-      "If you didn't forget your password, please ignore this email!",
-    ],
-  });

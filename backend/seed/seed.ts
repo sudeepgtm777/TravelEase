@@ -16,11 +16,7 @@ import tours from './data/tours.json';
 import users from './data/users.json';
 
 async function importData() {
-  // Written directly, without the save hooks and validation: these passwords are
-  // already hashed, and "Admin" would not pass the full-name rule.
-  await UserModel.collection.insertMany(
-    users.map((user) => new UserModel(user).toObject()),
-  );
+  await UserModel.insertMany(users);
   await TourModel.insertMany(
     tours.map((tour) => ({ ...tour, slug: slugFor(tour.name) })),
   );

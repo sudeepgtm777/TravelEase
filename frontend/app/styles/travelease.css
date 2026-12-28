@@ -1189,8 +1189,7 @@ body {
   margin: 0 auto;
 }
 
-.login-form,
-.signup-form {
+.login-form {
   margin: 0 auto;
   max-width: 55rem;
   background-color: #fff;
@@ -1430,15 +1429,8 @@ body {
     height: 10rem;
     width: 10rem;
   }
-  button.btn--save-password {
-    margin-top: 2rem;
-    font-size: 2rem !important;
-  }
   .form__group button {
     font-size: 1.8rem !important;
-  }
-  a.forgot-password-link {
-    font-size: 2rem;
   }
   .alert.alert--success {
     font-size: 2.5rem;
@@ -1623,15 +1615,8 @@ body {
     height: 10rem;
     width: 10rem;
   }
-  button.btn--save-password {
-    margin-top: 2rem;
-    font-size: 2rem !important;
-  }
   .form__group button {
     font-size: 1.5rem !important;
-  }
-  a.forgot-password-link {
-    font-size: 1.5rem;
   }
   .section-header {
     height: 17vh !important;

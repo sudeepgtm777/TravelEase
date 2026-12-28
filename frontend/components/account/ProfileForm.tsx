@@ -2,10 +2,10 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
-import FormField from '@/components/auth/FormField';
 import { showAlert } from '@/lib/alerts';
 import { api, errorMessage } from '@/lib/axios';
 import type { User } from '@/lib/types';
+import FormField from './FormField';
 
 export default function ProfileForm({ user }: { user: User }) {
   const router = useRouter();
@@ -43,10 +43,10 @@ export default function ProfileForm({ user }: { user: User }) {
       />
       <FormField
         id="email"
-        label="Email address"
+        label="Email address (from your Google account)"
         type="email"
-        defaultValue={user.email}
-        autoComplete="email"
+        value={user.email}
+        readOnly
         groupClassName="ma-bt-md"
       />
       <div className="form__group form__photo-upload">

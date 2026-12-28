@@ -1,5 +1,3 @@
-import crypto from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import {
   Schema,
   model,
@@ -17,91 +15,57 @@ export interface User {
   email: string;
   photo: string;
   role: UserRole;
-  password: string;
+  /** Missing until the owner of an older account first logs in with Google. */
+  googleId?: string;
+  /** Logins from before this moment are no longer accepted. */
   passwordChangedAt?: Date;
-  passwordResetToken?: string;
-  passwordResetExpires?: Date;
   active: boolean;
 }
 
 interface UserMethods {
-  correctPassword(candidate: string): Promise<boolean>;
-  changedPasswordAfter(jwtIssuedAt: number): boolean;
-  createPasswordResetToken(): string;
+  sessionEnded(jwtIssuedAt: number): boolean;
 }
 
 type UserModel = Model<User, object, UserMethods>;
 export type UserDocument = HydratedDocument<User, UserMethods>;
 
-const ALLOWED_EMAIL_DOMAINS = [
-  'gmail.com',
-  'yahoo.com',
-  'outlook.com',
-  'hotmail.com',
-  'icloud.com',
-  'protonmail.com',
+/** Still stored on accounts whose owner has not logged in with Google yet. */
+export const LEGACY_PASSWORD_FIELDS = [
+  'password',
+  'passwordResetToken',
+  'passwordResetExpires',
 ];
 
 const PRIVATE_FIELDS = [
-  'password',
+  ...LEGACY_PASSWORD_FIELDS,
+  'googleId',
   'passwordChangedAt',
-  'passwordResetToken',
-  'passwordResetExpires',
   'active',
   '__v',
 ];
-
-export const hashResetToken = (token: string) =>
-  crypto.createHash('sha256').update(token).digest('hex');
 
 const userSchema = new Schema<User, UserModel, UserMethods>(
   {
     name: {
       type: String,
       required: [true, 'A user must have a name!!!'],
-      validate: {
-        // At least two words, each made of alphabetic letters only.
-        validator: (val: string) =>
-          /^[A-Za-z]+(?:\s+[A-Za-z]+)+$/.test(val.trim()),
-        message:
-          'Please enter your full name (first and last), using alphabets only.',
-      },
+      trim: true,
+      maxlength: [100, 'A name can have at most 100 characters.'],
     },
     email: {
       type: String,
       required: [true, 'A user must have an Email!'],
       unique: true,
       lowercase: true,
-      validate: [
-        {
-          validator: (val: string) => validator.isEmail(val),
-          message: 'Use a valid Email!',
-        },
-        {
-          validator: (val: string) => {
-            const [username = '', domain = ''] = val.split('@');
-            return (
-              ALLOWED_EMAIL_DOMAINS.includes(domain.toLowerCase()) &&
-              !/^\d+$/.test(username) &&
-              username.length >= 6
-            );
-          },
-          message:
-            'Please use a valid Email Address with at least 6 characters long and not all digits!',
-        },
-      ],
+      validate: {
+        validator: (val: string) => validator.isEmail(val),
+        message: 'Use a valid Email!',
+      },
     },
     photo: { type: String, default: 'default.jpg' },
     role: { type: String, enum: USER_ROLES, default: 'user' },
-    password: {
-      type: String,
-      required: [true, 'Provide a password!'],
-      minlength: 8,
-      select: false,
-    },
+    googleId: { type: String, unique: true, sparse: true },
     passwordChangedAt: Date,
-    passwordResetToken: String,
-    passwordResetExpires: Date,
     active: { type: Boolean, default: true, select: false },
   },
   {
@@ -115,33 +79,15 @@ const userSchema = new Schema<User, UserModel, UserMethods>(
   },
 );
 
-userSchema.pre('save', async function () {
-  if (!this.isModified('password')) return;
-
-  this.password = await bcrypt.hash(this.password, 10);
-  // One second back, so a token issued right after the change stays valid.
-  if (!this.isNew) this.passwordChangedAt = new Date(Date.now() - 1000);
-});
-
-// Deactivated accounts are invisible to every find query.
+// Deactivated accounts are invisible to every find query, unless it asks for them.
 userSchema.pre(/^find/, function (this: Query<unknown, User>) {
+  if (this.getOptions().includeInactive) return;
   this.where({ active: { $ne: false } });
 });
 
-userSchema.methods.correctPassword = function (candidate) {
-  return bcrypt.compare(candidate, this.password);
-};
-
-userSchema.methods.changedPasswordAfter = function (jwtIssuedAt) {
+userSchema.methods.sessionEnded = function (jwtIssuedAt) {
   if (!this.passwordChangedAt) return false;
   return jwtIssuedAt < Math.floor(this.passwordChangedAt.getTime() / 1000);
-};
-
-userSchema.methods.createPasswordResetToken = function () {
-  const resetToken = crypto.randomBytes(32).toString('hex');
-  this.passwordResetToken = hashResetToken(resetToken);
-  this.passwordResetExpires = new Date(Date.now() + 10 * 60 * 1000);
-  return resetToken;
 };
 
 export const UserModel = model<User, UserModel>('User', userSchema);

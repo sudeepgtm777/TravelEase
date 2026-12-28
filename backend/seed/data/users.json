@@ -5,8 +5,7 @@
     "email": "travelease123@gmail.com",
     "role": "admin",
     "active": true,
-    "photo": "user-1.png",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "user-1.png"
   },
   {
     "_id": "5c8a1dfa2f8fb814b56fa181",
@@ -14,8 +13,7 @@
     "email": "sita22@gmail.com",
     "role": "user",
     "active": true,
-    "photo": "user-2.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "user-2.jpg"
   },
   {
     "_id": "5c8a1e1a2f8fb814b56fa182",
@@ -23,8 +21,7 @@
     "email": "bhusal22@gmail.com",
     "role": "user",
     "active": true,
-    "photo": "user-3.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "user-3.jpg"
   },
   {
     "_id": "5c8a1ec62f8fb814b56fa183",
@@ -32,8 +29,7 @@
     "email": "asmita33@gmail.com",
     "role": "user",
     "active": true,
-    "photo": "user-4.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "user-4.jpg"
   },
   {
     "_id": "5c8a1f292f8fb814b56fa184",
@@ -41,8 +37,7 @@
     "email": "shivanuj@gmail.com",
     "role": "user",
     "active": true,
-    "photo": "user-5.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "user-5.jpg"
   },
   {
     "_id": "5c8a1f4e2f8fb814b56fa185",
@@ -50,8 +45,7 @@
     "email": "roman22@gmail.com",
     "role": "user",
     "active": true,
-    "photo": "user-6.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "user-6.jpg"
   },
   {
     "_id": "5c8a201e2f8fb814b56fa186",
@@ -59,8 +53,7 @@
     "email": "kamala@gmail.com",
     "role": "user",
     "active": true,
-    "photo": "user-7.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "user-7.jpg"
   },
   {
     "_id": "5c8a20d32f8fb814b56fa187",
@@ -68,8 +61,7 @@
     "email": "shanti33@gmail.com",
     "role": "user",
     "active": true,
-    "photo": "user-8.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "user-8.jpg"
   },
   {
     "_id": "5c8a211f2f8fb814b56fa188",
@@ -77,8 +69,7 @@
     "email": "bimal@gmail.com",
     "role": "user",
     "active": true,
-    "photo": "user-9.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "user-9.jpg"
   },
   {
     "_id": "5c8a21d02f8fb814b56fa189",
@@ -86,8 +77,7 @@
     "email": "hnxyketo@gmail.com",
     "role": "user",
     "active": true,
-    "photo": "user-10.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "user-10.jpg"
   },
   {
     "_id": "5c8a24282f8fb814b56fa18f",
@@ -95,8 +85,7 @@
     "email": "smaran@gmail.com",
     "role": "user",
     "active": true,
-    "photo": "user-11.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "user-11.jpg"
   },
   {
     "_id": "5c8a24402f8fb814b56fa190",
@@ -104,8 +93,7 @@
     "email": "gautam22@gmail.com",
     "role": "user",
     "active": true,
-    "photo": "user-12.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "user-12.jpg"
   },
   {
     "_id": "5c8a245f2f8fb814b56fa191",
@@ -113,8 +101,7 @@
     "email": "Lil22@gmail.com",
     "role": "user",
     "active": true,
-    "photo": "user-13.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "user-13.jpg"
   },
   {
     "_id": "5c8a24822f8fb814b56fa192",
@@ -122,8 +109,7 @@
     "email": "anuska33@gmail.com",
     "role": "user",
     "active": true,
-    "photo": "user-14.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "user-14.jpg"
   },
   {
     "_id": "5c8a24a02f8fb814b56fa193",
@@ -131,8 +117,7 @@
     "email": "rabi00@gmail.com",
     "role": "user",
     "active": true,
-    "photo": "user-15.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "user-15.jpg"
   },
   {
     "_id": "5c8a24282f8fb814b56fb55c",
@@ -140,8 +125,7 @@
     "email": "swikriti22@gmail.com",
     "role": "guide",
     "active": true,
-    "photo": "guide-1.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "guide-1.jpg"
   },
   {
     "_id": "5c8a24402f8fb814b56fc34d",
@@ -149,8 +133,7 @@
     "email": "kapilboy@gmail.com",
     "role": "guide",
     "active": true,
-    "photo": "guide-2.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "guide-2.jpg"
   },
   {
     "_id": "5c8a245f8f8fb814b56fe184",
@@ -158,8 +141,7 @@
     "email": "khan45@gmail.com",
     "role": "guide",
     "active": true,
-    "photo": "guide-3.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "guide-3.jpg"
   },
   {
     "_id": "5c8a24822f8fb814b56ff554",
@@ -167,8 +149,7 @@
     "email": "aarohi33@gmail.com",
     "role": "guide",
     "active": true,
-    "photo": "guide-4.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "guide-4.jpg"
   },
   {
     "_id": "5c8a24a02f8fb814b56f8888",
@@ -176,8 +157,7 @@
     "email": "tamang339@gmail.com",
     "role": "guide",
     "active": true,
-    "photo": "guide-5.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "guide-5.jpg"
   },
   {
     "_id": "5c8a24282f8fb814b56f4448",
@@ -185,8 +165,7 @@
     "email": "aabishek@gmail.com",
     "role": "guide",
     "active": true,
-    "photo": "guide-6.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "guide-6.jpg"
   },
   {
     "_id": "5c8a24402f8fb814b56fb345",
@@ -194,8 +173,7 @@
     "email": "rama522@gmail.com",
     "role": "guide",
     "active": true,
-    "photo": "guide-7.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "guide-7.jpg"
   },
   {
     "_id": "5c8a245f2f8fb814b56fc45d",
@@ -203,8 +181,7 @@
     "email": "adhikari777@gmail.com",
     "role": "guide",
     "active": true,
-    "photo": "guide-8.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "guide-8.jpg"
   },
   {
     "_id": "5c8a24822f8fb814b56fc180",
@@ -212,8 +189,7 @@
     "email": "shraddha33@gmail.com",
     "role": "guide",
     "active": true,
-    "photo": "guide-9.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "guide-9.jpg"
   },
   {
     "_id": "5c8a24a02f8fb814b56fc18c",
@@ -221,7 +197,6 @@
     "email": "bhandari999@gmail.com",
     "role": "guide",
     "active": true,
-    "photo": "guide-10.jpg",
-    "password": "$2a$10$qrMaJWbkYfk/MccqV.7NE..9qb6HyeIP1x/zzsGHIwdAbnHqtiUfC"
+    "photo": "guide-10.jpg"
   }
 ]

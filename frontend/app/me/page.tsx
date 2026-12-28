@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import PasswordForm from '@/components/account/PasswordForm';
 import ProfileForm from '@/components/account/ProfileForm';
 import Icon from '@/components/Icon';
 import { requireUser } from '@/lib/server/session';
@@ -52,11 +51,6 @@ export default async function AccountPage() {
               Your account settings
             </h2>
             <ProfileForm user={user} />
-          </div>
-          <div className="line">&nbsp;</div>
-          <div className="user-view__form-container">
-            <h2 className="heading-secondary ma-bt-md">Password change</h2>
-            <PasswordForm />
           </div>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import 'server-only';
 import { NextResponse } from 'next/server';
-import { backendUnavailable } from './auth-response';
+import { backendUnavailable } from './backend-unavailable';
 import { backendFetch } from './backend';
 
 const FORWARDED_REQUEST_HEADERS = ['accept', 'accept-language', 'content-type'];
@@ -11,12 +11,6 @@ const FORWARDED_RESPONSE_HEADERS = [
   'retry-after',
 ];
 
-/**
- * These answer with a login token, so the browser must use /api/auth instead,
- * which keeps the token in an httpOnly cookie.
- */
-const TOKEN_ROUTES = new Set(['login', 'signup', 'resetpassword', 'updatepassword']);
-
 const notFound = () =>
   NextResponse.json({ status: 'fail', message: 'Not found' }, { status: 404 });
 
@@ -25,9 +19,11 @@ export async function proxyToBackend(
   segments: string[],
 ): Promise<Response> {
   if (segments.some((part) => part === '.' || part === '..')) return notFound();
+  // Answers with a login token, which must never reach the browser. Logins go
+  // through /auth/google/callback, which keeps the token in an httpOnly cookie.
   if (
     segments[0]?.toLowerCase() === 'users' &&
-    TOKEN_ROUTES.has(segments[1]?.toLowerCase())
+    segments[1]?.toLowerCase() === 'google'
   ) {
     return notFound();
   }

@@ -4,10 +4,10 @@ import { loginUrl } from './return-url';
 /** The Express API, reached through this site so the login cookie stays private. */
 export const api = axios.create({ baseURL: '/api/backend' });
 
-/** Login, sign-up and password routes, which set or clear the login cookie. */
+/** This site's own login routes, which set or clear the login cookie. */
 export const authApi = axios.create({ baseURL: '/api/auth' });
 
-// On authApi a 401 means "wrong password", so only the API sends people to log in.
+// The login is missing or has ended, so ask the visitor to log in again.
 api.interceptors.response.use(undefined, (error) => {
   if (isAxiosError(error) && error.response?.status === 401) {
     const { pathname, search } = window.location;

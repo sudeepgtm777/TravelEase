@@ -13,13 +13,6 @@ export const getMe: RequestHandler = (req, res) => {
 };
 
 export const updateMe: RequestHandler = async (req, res) => {
-  if (req.body?.password || req.body?.passwordConfirm) {
-    throw new AppError(
-      'This route is not for password update!!. Please use updatePassword',
-      400,
-    );
-  }
-
   const user = currentUser(req);
   user.set(updateMeSchema.parse(req.body ?? {}));
   if (req.file) user.photo = req.file.filename;
@@ -35,7 +28,7 @@ export const deleteMe: RequestHandler = async (req, res) => {
 
 export const createUser: RequestHandler = () => {
   throw new AppError(
-    'This route is not yet defined Please use signup Instead!!',
+    'Accounts are created when someone first logs in with Google.',
     501,
   );
 };

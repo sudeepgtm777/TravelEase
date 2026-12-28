@@ -9,7 +9,7 @@ and get recommendations based on past trips.
 | `backend/`  | The API: Express 5, TypeScript, MongoDB with Mongoose, Zod              |
 
 ```
-Browser ──> frontend (port 3000) ──> backend (port 4000) ──> MongoDB, Stripe, email
+Browser ──> frontend (port 3000) ──> backend (port 4000) ──> MongoDB, Google, Stripe
 ```
 
 The browser only talks to the frontend. It keeps the login token in an httpOnly
@@ -44,7 +44,26 @@ npm run seed:import            # adds sample tours, users, reviews and bookings
 npm run seed:delete -- --yes   # deletes EVERYTHING in that database
 ```
 
-Every sample account has the password `test1234`.
+The sample accounts are only examples: their email addresses are made up, so nobody
+can log in to them.
+
+### Google login
+
+People log in with Google only. An account is created at the first login, or found
+by its email address if it already exists.
+
+1. In [Google Cloud](https://console.cloud.google.com/auth/clients), create an OAuth
+   client of type **Web application**.
+2. Under **Authorized redirect URIs**, add `<website address>/auth/google/callback`
+   for every address you use, for example
+   `http://localhost:3000/auth/google/callback`.
+3. Put the client's ID and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
+   in `backend/.env`. The website does not need them.
+4. Put your own Google address in `ADMIN_EMAILS` to become admin at your next login.
+   Removing an address later does not take admin rights away again.
+
+`FRONTEND_URL` must be the address people use to open the website, because Google
+sends them back there.
 
 ### Payments
 
@@ -78,8 +97,8 @@ TEST_DATABASE=mongodb://127.0.0.1:27017/travelease_test npm test
 Create two Vercel projects from this repository:
 
 1. **API:** root directory `backend`. Add the variables from
-   `backend/.env.example`, with `NODE_ENV=production` and `FRONTEND_URL` set to
-   the website's address.
+   `backend/.env.example`, with `FRONTEND_URL` set to the website's address. Leave
+   out `NODE_ENV`: Vercel sets it, and adding it can break the build.
 2. **Website:** root directory `frontend`. Add the variables from
    `frontend/.env.example`, with `BACKEND_API_URL` set to
    `https://<your-api>/api/v1`. Redeploy after changing it.
