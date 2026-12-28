@@ -1,124 +1,125 @@
 # TravelEase
 
-# TravelEase Jaccard Similarity Recommendation System
+A tour booking website: browse tours, book and pay with Stripe, write reviews,
+and get recommendations based on past trips.
 
-## Overview
+| Folder      | What it is                                                             |
+| ----------- | ---------------------------------------------------------------------- |
+| `frontend/` | The website: Next.js 16, React 19, TypeScript, Tailwind CSS 4           |
+| `backend/`  | The API: Express 5, TypeScript, MongoDB with Mongoose, Zod              |
 
- The algorithm  successfully implemented a **Jaccard Similarity-based recommendation system** for the TravelEase travel booking platform. This system provides personalized tour recommendations using two main approaches:
-
-### 1. Content-Based Filtering
-
-- Analyzes tour features (difficulty, duration, price, location, type)
-- Compares with user's booking history to find similar tours
-- Uses Jaccard Index to calculate similarity scores
-
-### 2. Collaborative Filtering
-
-- Finds users with similar booking patterns
-- Recommends tours that similar users have booked
-- Uses Jaccard Index to measure user similarity
-
-
-### How Jaccard Similarity Works:
-
-```javascript
-// Jaccard Index = |A ∩ B| / |A ∪ B|
-function jaccardSimilarity(setA, setB) {
-  const intersection = new Set([...setA].filter((x) => setB.has(x)));
-  const union = new Set([...setA, ...setB]);
-  return union.size === 0 ? 0 : intersection.size / union.size;
-}
+```
+Browser ──> frontend (port 3000) ──> backend (port 4000) ──> MongoDB, Stripe, email
 ```
 
-### Feature Extraction:
+The browser only talks to the frontend. It keeps the login token in an httpOnly
+cookie and forwards requests from `/api/backend/...` to the API at `/api/v1/...`.
 
-Tours are converted into feature sets based on:
+## Run it locally
 
-- **Difficulty**: easy, medium, difficult
-- **Duration**: short (≤3 days), medium (4-7 days), long (>7 days)
-- **Group Size**: small (≤10), medium (11-20), large (>20)
-- **Price Range**: budget (<1000), moderate (1000-3000), luxury (>3000)
-- **Rating**: excellent (≥4.5), good (≥4.0), average (<4.0)
-- **Location**: specific locations and regions
-- **Tour Type**: adventure, cultural, nature, trekking, etc.
+You need Node.js 22 or newer and a MongoDB database.
 
-### User Interface:
+```bash
+# Terminal 1: the API
+cd backend
+npm install
+cp .env.example .env          # skip if .env exists, then fill in the values
+npm run dev
 
-1. **Navigation**: Added "Recommendations" link in header for logged-in users
-2. **Overview Page**: Shows recommended tours for logged-in users
-3. **Dedicated Page**: Full recommendations page with detailed explanations
-4. **Visual Indicators**: Different badges for content-based, collaborative, and popular recommendations
-
-### Sample Feature Sets:
-
-**User A** (Adventure Lover):
-
-- `difficulty:difficult`
-- `type:adventure`
-- `type:trekking`
-- `duration:long`
-- `price:moderate`
-
-**User B** (Cultural Explorer):
-
-- `difficulty:easy`
-- `type:cultural`
-- `type:heritage`
-- `duration:short`
-- `price:budget`
-
-**Jaccard Similarity between A & B**: ~0% (very different preferences)
-
-### Recommendation Logic:
-
-1. **For New Users**: Show popular tours based on ratings
-2. **For Users with Bookings**:
-   - Extract preferences from booking history
-   - Find tours with similar features (content-based)
-   - Find similar users and recommend their tours (collaborative)
-   - Combine and rank recommendations
-
-### Integration Points:
-
-- **Models**: Enhanced tour model with optional tags and tourType fields
-- **Authentication**: All recommendation endpoints require login
-- **Database**: Works with existing MongoDB collections
-- **Frontend**: Seamlessly integrated with existing Pug templates
-
-## Usage Examples:
-
-### API Usage:
-
-```javascript
-// Get recommendations
-const response = await fetch('/api/v1/recommendations', {
-  headers: { Authorization: 'Bearer <token>' },
-});
-const data = await response.json();
+# Terminal 2: the website
+cd frontend
+npm install
+cp .env.example .env.local    # skip if .env.local exists, then fill in the values
+npm run dev
 ```
 
-### Frontend Integration:
+Open http://localhost:3000. `PROXY_SHARED_SECRET` must be the same in both files.
 
-```javascript
-// Load recommendations on overview page
-import { displayRecommendationsOnOverview } from './recommendations';
-displayRecommendationsOnOverview();
+### Sample data
+
+From `backend/`, against the database in `backend/.env`:
+
+```bash
+npm run seed:import            # adds sample tours, users, reviews and bookings
+npm run seed:delete -- --yes   # deletes EVERYTHING in that database
 ```
 
-## Benefits:
+Every sample account has the password `test1234`.
 
-1. **Personalized Experience**: Users get tours matching their preferences
-2. **Discovery**: Users find new tours similar to their interests
-3. **Increased Bookings**: Relevant recommendations lead to more conversions
-4. **User Engagement**: Keeps users engaged with personalized content
-5. **Scalable**: Algorithm efficiently handles growing user and tour data
+### Payments
 
-## Future Enhancements:
+Set `STRIPE_SECRET_KEY` to a Stripe **test** key. To receive webhooks locally:
 
-1. **Machine Learning**: Implement more sophisticated ML algorithms
-2. **Real-time Updates**: Update recommendations based on user interactions
-3. **A/B Testing**: Test different recommendation strategies
-4. **Seasonal Recommendations**: Factor in seasonal preferences
-5. **Social Features**: Include friend recommendations and social proof
+```bash
+stripe listen --forward-to localhost:4000/api/v1/bookings/webhook
+```
 
-The system is now fully integrated and ready to provide intelligent tour recommendations to TravelEase users!
+Copy the `whsec_...` value it prints into `STRIPE_WEBHOOK_SECRET`. A booking is
+only saved after Stripe confirms the payment, both when the customer returns to
+the website and through the webhook.
+
+## Checks
+
+| Command             | `backend/`                | `frontend/` |
+| ------------------- | ------------------------- | ----------- |
+| `npm run typecheck` | yes                       | yes         |
+| `npm run build`     | yes                       | yes         |
+| `npm run lint`      | -                         | yes         |
+| `npm test`          | yes, see below            | -           |
+
+The backend tests need a MongoDB database they may erase:
+
+```bash
+TEST_DATABASE=mongodb://127.0.0.1:27017/travelease_test npm test
+```
+
+## Deploy to Vercel
+
+Create two Vercel projects from this repository:
+
+1. **API:** root directory `backend`. Add the variables from
+   `backend/.env.example`, with `NODE_ENV=production` and `FRONTEND_URL` set to
+   the website's address.
+2. **Website:** root directory `frontend`. Add the variables from
+   `frontend/.env.example`, with `BACKEND_API_URL` set to
+   `https://<your-api>/api/v1`. Redeploy after changing it.
+3. **Stripe:** add a webhook for `https://<your-api>/api/v1/bookings/webhook`
+   with the events `checkout.session.completed` and
+   `checkout.session.async_payment_succeeded`. Put its signing secret in the
+   API's `STRIPE_WEBHOOK_SECRET`.
+
+Photo uploads do not work on Vercel, because its disk is read-only. They need a
+server with a permanent disk, or cloud storage.
+
+## How recommendations work
+
+The code is in `backend/src/services/recommendation.service.ts`. It compares sets
+with the **Jaccard index**: the size of the overlap divided by the size of the
+union, from 0 (nothing in common) to 1 (identical).
+
+```
+J(A, B) = |A ∩ B| / |A ∪ B|
+```
+
+**Similar tours (content-based).** Each tour becomes a set of features. The
+features of the tours you booked are combined and compared with every other tour.
+
+| Feature    | Values                                                       |
+| ---------- | ------------------------------------------------------------ |
+| Difficulty | easy, medium, difficult                                      |
+| Duration   | short (up to 3 days), medium (4 to 7), long (over 7)         |
+| Group size | small (up to 10), medium (11 to 20), large (over 20)         |
+| Price      | budget (under 1000), moderate (1000 to 2999), luxury (3000+) |
+| Rating     | excellent (4.5+), good (4.0+), average (under 4.0)           |
+| Location   | start location, and known regions such as Pokhara            |
+| Type       | words in the name and summary, such as trek or heritage      |
+
+**Similar travelers (collaborative).** Your booked tours are compared with those
+of other users. Up to 3 users with a similarity of at least 0.1 are chosen, and
+each suggests up to 2 tours you have not booked.
+
+**New users** have no bookings to compare, so they see the highest-rated tours.
+
+## Authors
+
+Sudeep Gautam, Binod Bhandari, Shivanuj Sharma
