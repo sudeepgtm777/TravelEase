@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getChatbotReply } from '../services/chatbot.service';
 import { FALLBACK_REPLY, REPLIES } from '../services/chatbotReplies';
-import { passwordResetEmail } from '../services/emailTemplates';
+import { welcomeEmail } from '../services/emailTemplates';
 import {
   extractTourFeatures,
   jaccardSimilarity,
@@ -74,11 +74,11 @@ test('buildFilter keeps known fields and range operators only', () => {
 });
 
 test('emails escape user input', () => {
-  const { html, text } = passwordResetEmail(
+  const { html, text } = welcomeEmail(
     '<b>Sita</b>',
-    'https://site.example/reset-password/abc',
+    'https://site.example/me',
   );
   assert.ok(html.includes('&lt;b&gt;Sita&lt;&#x2F;b&gt;'));
-  assert.ok(html.includes('href="https://site.example/reset-password/abc"'));
-  assert.ok(text.includes('https://site.example/reset-password/abc'));
+  assert.ok(html.includes('href="https://site.example/me"'));
+  assert.ok(text.includes('https://site.example/me'));
 });

@@ -2,12 +2,7 @@ import { Router } from 'express';
 import * as auth from '../controllers/auth.controller';
 import * as users from '../controllers/user.controller';
 import { protect, restrictTo } from '../middleware/auth.middleware';
-import {
-  loginLimiter,
-  passwordChangeLimiter,
-  passwordResetLimiter,
-  signupLimiter,
-} from '../middleware/rateLimiter.middleware';
+import { loginLimiter } from '../middleware/rateLimiter.middleware';
 import {
   resizeUserPhoto,
   uploadUserPhoto,
@@ -15,19 +10,12 @@ import {
 
 const router = Router();
 
-router.post('/signup', signupLimiter, auth.signup);
-router.post('/login', loginLimiter, auth.login);
+router.get('/google/url', loginLimiter, auth.getGoogleLoginUrl);
+router.post('/google', loginLimiter, auth.loginWithGoogle);
 router.get('/logout', auth.logout);
-router.post('/forgotPassword', passwordResetLimiter, auth.forgotPassword);
-router.patch(
-  '/resetPassword/:token',
-  passwordChangeLimiter,
-  auth.resetPassword,
-);
 
 router.use(protect);
 
-router.patch('/updatePassword', passwordChangeLimiter, auth.updatePassword);
 router.get('/me', users.getMe);
 router.patch('/updateMe', uploadUserPhoto, resizeUserPhoto, users.updateMe);
 router.delete('/deleteMe', users.deleteMe);

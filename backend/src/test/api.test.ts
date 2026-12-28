@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, beforeEach, describe, mock, test } from 'node:test';
+import type { TokenPayload } from 'google-auth-library';
+import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import type Stripe from 'stripe';
 import { createApp } from '../app/createApp';
@@ -10,15 +12,22 @@ import { connectDB } from '../config/db';
 import { BookingModel } from '../models/booking.model';
 import { ReviewModel } from '../models/review.model';
 import { TourModel } from '../models/tour.model';
-import { UserModel } from '../models/user.model';
+import { UserModel, type UserRole } from '../models/user.model';
 import { recordPaidSession } from '../services/booking.service';
+import { getGoogleClient } from '../services/google.service';
 import { getStripe } from '../services/stripe.service';
+
+const visitor = (ip: string, secret = 'proxy-secret') => ({
+  'x-travelease-client-ip': ip,
+  'x-travelease-proxy-secret': secret,
+});
 
 const skip = TEST_DATABASE ? false : 'set TEST_DATABASE to run these';
 
 describe('API', { skip }, () => {
   let server: Server;
   let base: string;
+  let visitors = 0;
 
   const call = async (
     method: string,
@@ -50,26 +59,62 @@ describe('API', { skip }, () => {
     return { status: res.status, body: text ? JSON.parse(text) : null };
   };
 
-  const signup = async (username: string, role = 'user') => {
-    const email = `${username}@gmail.com`;
-    const { status, body } = await call('POST', '/api/v1/users/signup', {
-      body: {
-        name: 'Test Person',
-        email,
-        password: 'password1',
-        passwordConfirm: 'password1',
-        role: 'admin',
-      },
+  /** Makes Google answer every login with this identity. */
+  const fakeGoogle = (identity: Partial<TokenPayload>) => {
+    const google = getGoogleClient();
+    mock.method(google, 'getToken', async () => ({
+      tokens: { id_token: 'fake-id-token' },
+    }));
+    mock.method(google, 'verifyIdToken', async () => ({
+      getPayload: () => ({ email_verified: true, ...identity }),
+    }));
+  };
+
+  const googleLogin = (
+    identity: Partial<TokenPayload>,
+    // A new visitor each time, so refused logins do not add up across tests.
+    headers = visitor(`198.51.100.${(visitors += 1)}`),
+  ) => {
+    fakeGoogle(identity);
+    return call('POST', '/api/v1/users/google', {
+      body: { code: 'fake-code' },
+      headers,
     });
-    assert.equal(status, 201);
-    assert.equal(body.data.user.role, 'user', 'signup must not accept a role');
-    if (role !== 'user') await UserModel.updateOne({ email }, { role });
+  };
+
+  const identityOf = (username: string) => ({
+    sub: `google-${username}`,
+    email: `${username}@gmail.com`,
+    name: 'Test Person',
+  });
+
+  const login = async (username: string, role?: UserRole) => {
+    const identity = identityOf(username);
+    const { status, body } = await googleLogin(identity);
+    assert.equal(status, 200);
+    if (role) await UserModel.updateOne({ email: identity.email }, { role });
     return {
       token: body.token as string,
       id: body.data.user._id as string,
-      email,
+      email: identity.email,
     };
   };
+
+  /** An account made before Google login, written the way it was stored then. */
+  const oldAccount = async (username: string, extra = {}) => {
+    const { insertedId } = await UserModel.collection.insertOne({
+      name: 'Old Person',
+      email: `${username}@gmail.com`,
+      photo: 'old.jpg',
+      role: 'user',
+      password: 'old-hash',
+      active: true,
+      ...extra,
+    } as never);
+    return String(insertedId);
+  };
+
+  const me = (token: string) => call('GET', '/api/v1/users/me', { token });
 
   const createTour = (name: string, extra = {}) =>
     TourModel.create({
@@ -117,115 +162,168 @@ describe('API', { skip }, () => {
     await mongoose.disconnect();
   });
 
-  test('signup validates input and hides private fields', async () => {
-    const { token } = await signup('sitasharma');
-    const me = await call('GET', '/api/v1/users/me', { token });
-    assert.deepEqual(Object.keys(me.body.data.data).sort(), [
+  test('the Google address carries our client, state and return address', async () => {
+    const state = 'a-random-state-value-123';
+    const { body } = await call('GET', `/api/v1/users/google/url?state=${state}`);
+    const url = new URL(body.url);
+    assert.equal(url.origin, 'https://accounts.google.com');
+    assert.deepEqual(
+      ['client_id', 'state', 'redirect_uri', 'response_type'].map((key) =>
+        url.searchParams.get(key),
+      ),
+      [
+        'test-client.apps.googleusercontent.com',
+        state,
+        'https://site.example/auth/google/callback',
+        'code',
+      ],
+    );
+    assert.ok(!body.url.includes('fake-secret'));
+    assert.equal((await call('GET', '/api/v1/users/google/url')).status, 400);
+  });
+
+  test('a first Google login creates an account and hides private fields', async () => {
+    const { token, id } = await login('sitasharma');
+    const { data } = (await me(token)).body.data;
+    assert.deepEqual(Object.keys(data).sort(), [
       '_id',
       'email',
       'name',
       'photo',
       'role',
     ]);
+    assert.equal(data.role, 'user');
 
-    const attempt = (body: object) =>
-      call('POST', '/api/v1/users/signup', {
-        body: {
-          name: 'Test Person',
-          email: 'ramsharma@gmail.com',
-          password: 'password1',
-          passwordConfirm: 'password1',
-          ...body,
-        },
-      });
-    assert.match(
-      (await attempt({ passwordConfirm: 'other' })).body.message,
-      /not the same/,
-    );
-    assert.match((await attempt({ name: 'Single' })).body.message, /full name/);
-    assert.match(
-      (await attempt({ email: 'someone@company.com' })).body.message,
-      /valid Email/,
-    );
-    assert.match(
-      (await attempt({ email: 'sitasharma@gmail.com' })).body.message,
-      /Duplicate/,
-    );
-  });
-
-  test('login rejects operators and limits attempts per visitor', async () => {
-    const { email } = await signup('sitasharma');
-    const login = (body: object, ip: string, secret = 'proxy-secret') =>
-      call('POST', '/api/v1/users/login', {
-        body,
-        headers: {
-          'x-travelease-client-ip': ip,
-          'x-travelease-proxy-secret': secret,
-        },
-      });
-
-    const good = { email: 'SitaSharma@gmail.com', password: 'password1' };
-    assert.equal((await login(good, '203.0.113.1')).status, 200);
-    assert.equal(
-      (await login({ email: { $gt: '' }, password: 'x' }, '203.0.113.1'))
-        .status,
-      400,
-    );
-
-    const bad = { email, password: 'wrong-password' };
-    for (let i = 0; i < 3; i += 1) {
-      assert.equal((await login(bad, '203.0.113.2')).status, 401);
-    }
-    assert.equal((await login(bad, '203.0.113.2')).status, 429);
-    assert.equal((await login(good, '203.0.113.3')).status, 200);
-
-    // Without the right secret the forwarded address is ignored.
-    for (let i = 0; i < 3; i += 1) {
-      await login(bad, `203.0.113.${50 + i}`, 'wrong');
-    }
-    assert.equal((await login(bad, '203.0.113.99', 'wrong')).status, 429);
-  });
-
-  test('changing or resetting a password ends older sessions', async () => {
-    const { token, email } = await signup('sitasharma');
-    await UserModel.updateOne({ email }, { $set: { photo: 'a.jpg' } });
-
-    // Tokens carry whole seconds and the change is backdated by one second.
-    await new Promise((resolve) => setTimeout(resolve, 2100));
-    const changed = await call('PATCH', '/api/v1/users/updatePassword', {
-      token,
-      body: {
-        passwordCurrent: 'password1',
-        password: 'password2',
-        passwordConfirm: 'password2',
-      },
+    // The same Google account is recognised even after its email changes.
+    const again = await googleLogin({
+      ...identityOf('sitasharma'),
+      email: 'New.Address@company.com',
     });
-    assert.equal(changed.status, 200);
-    assert.equal(
-      (await call('GET', '/api/v1/users/me', { token })).status,
-      401,
-    );
-    const fresh = { token: changed.body.token };
-    assert.equal((await call('GET', '/api/v1/users/me', fresh)).status, 200);
+    assert.equal(again.body.data.user._id, id);
+    assert.equal(await UserModel.countDocuments(), 1);
+  });
 
-    const user = await UserModel.findOne({ email });
-    assert.ok(user);
-    const reset = user.createPasswordResetToken();
-    await user.save({ validateBeforeSave: false });
-    const body = { password: 'password3', passwordConfirm: 'password3' };
-    const path = `/api/v1/users/resetPassword/${reset}`;
-    assert.equal((await call('PATCH', path, { body })).status, 200);
-    assert.equal((await call('PATCH', path, { body })).status, 400);
+  test('names and addresses the old rules refused are accepted', async () => {
+    const { body } = await googleLogin({
+      sub: 'google-1',
+      email: 'Zoe@company.com',
+      name: 'सीता',
+    });
+    assert.equal(body.data.user.email, 'zoe@company.com');
+    assert.equal(body.data.user.name, 'सीता');
+    const nameless = await googleLogin({ sub: 'google-2', email: 'abc@x.com' });
+    assert.equal(nameless.body.data.user.name, 'abc');
+  });
+
+  test('an old account is linked by email and its old sessions end', async () => {
+    const id = await oldAccount('sitasharma', { role: 'guide' });
+    const oldToken = jwt.sign(
+      { id, iat: Math.floor(Date.now() / 1000) - 60 },
+      'test-secret',
+    );
+    const before = await me(oldToken);
+    assert.equal(before.status, 200);
+    assert.ok(!JSON.stringify(before.body).includes('old-hash'));
+
+    const { body } = await googleLogin({
+      ...identityOf('sitasharma'),
+      email: 'SitaSharma@gmail.com',
+    });
+    assert.equal(body.data.user._id, id);
+    assert.equal(body.data.user.photo, 'old.jpg');
+    assert.equal(body.data.user.role, 'guide');
+    assert.equal((await me(oldToken)).status, 401);
+    assert.equal((await me(body.token)).status, 200);
+
+    const stored = await UserModel.collection.findOne({});
+    assert.equal(stored?.googleId, 'google-sitasharma');
+    assert.ok(stored && !('password' in stored));
+
+    // Someone else with that address cannot take over a linked account.
+    const other = { ...identityOf('sitasharma'), sub: 'google-other' };
+    assert.equal((await googleLogin(other)).status, 409);
+  });
+
+  test('only ADMIN_EMAILS decides who starts as admin', async () => {
+    const roleAfterLogin = async (username: string) =>
+      (await googleLogin(identityOf(username))).body.data.user.role;
+
+    await oldAccount('oldadmin', { role: 'admin' });
+    assert.equal(await roleAfterLogin('oldadmin'), 'user');
+
+    await oldAccount('second', { role: 'admin' });
+    assert.equal(await roleAfterLogin('second'), 'admin');
+
+    assert.equal(await roleAfterLogin('boss'), 'admin');
+    await UserModel.updateOne({ email: 'boss@gmail.com' }, { role: 'user' });
+    assert.equal(await roleAfterLogin('boss'), 'admin');
+
+    // An admin chosen later, through the API, stays admin.
+    await login('promoted', 'admin');
+    assert.equal(await roleAfterLogin('promoted'), 'admin');
+  });
+
+  test('unverified, deactivated and failed Google logins are refused', async () => {
+    const unverified = { ...identityOf('boss'), email_verified: false };
+    assert.equal((await googleLogin(unverified)).status, 401);
+
+    await oldAccount('sitasharma', { active: false });
+    const refused = await googleLogin(identityOf('sitasharma'));
+    assert.equal(refused.status, 403);
+    assert.match(refused.body.message, /deactivated/);
+    assert.equal(await UserModel.collection.countDocuments(), 1);
+
+    mock.method(getGoogleClient(), 'getToken', async () => {
+      throw new Error('invalid_grant');
+    });
+    const failed = await call('POST', '/api/v1/users/google', {
+      body: { code: 'used-code' },
+      headers: visitor('203.0.113.9'),
+    });
+    assert.equal(failed.status, 401);
+    assert.ok(!JSON.stringify(failed.body).includes('invalid_grant'));
+  });
+
+  test('failed logins are limited per visitor', async () => {
+    const attempt = (ok: boolean, ip: string, secret?: string) =>
+      googleLogin(
+        { ...identityOf('sitasharma'), email_verified: ok },
+        visitor(ip, secret),
+      );
+
+    assert.equal((await attempt(true, '203.0.113.2')).status, 200);
+    for (let i = 0; i < 3; i += 1) {
+      assert.equal((await attempt(false, '203.0.113.2')).status, 401);
+    }
+    assert.equal((await attempt(true, '203.0.113.2')).status, 429);
+    assert.equal((await attempt(true, '203.0.113.3')).status, 200);
+
+    const operator = await call('POST', '/api/v1/users/google', {
+      body: { code: { $gt: '' } },
+      headers: visitor('203.0.113.4'),
+    });
+    assert.equal(operator.status, 400);
+  });
+
+  test('password routes are gone', async () => {
+    for (const path of ['signup', 'login', 'forgotPassword']) {
+      const { status } = await call('POST', `/api/v1/users/${path}`, {
+        body: { email: 'sitasharma@gmail.com', password: 'password1' },
+      });
+      assert.ok([401, 404].includes(status), `${path} answered ${status}`);
+    }
   });
 
   test('updateMe cannot change protected fields', async () => {
-    const { token, id } = await signup('sitasharma');
+    const { token, id } = await login('sitasharma');
     const res = await call('PATCH', '/api/v1/users/updateMe', {
       token,
-      body: { name: 'New Name', role: 'admin' },
+      body: { name: 'New Name', role: 'admin', email: 'boss@gmail.com' },
     });
     assert.equal(res.body.data.user.name, 'New Name');
-    assert.equal((await UserModel.findById(id))?.role, 'user');
+    const saved = await UserModel.findById(id);
+    assert.equal(saved?.role, 'user');
+    assert.equal(saved?.email, 'sitasharma@gmail.com');
   });
 
   test('tour lists support filters, sorting and field selection', async () => {
@@ -270,8 +368,8 @@ describe('API', { skip }, () => {
   });
 
   test('only admins can manage tours', async () => {
-    const user = await signup('sitasharma');
-    const admin = await signup('adminperson', 'admin');
+    const user = await login('sitasharma');
+    const admin = await login('adminperson', 'admin');
     const tour = await createTour('Cheap Valley Walk');
     const path = `/api/v1/tours/${tour.id}`;
 
@@ -292,7 +390,7 @@ describe('API', { skip }, () => {
   });
 
   test('public tours expose only name, photo and role of guides', async () => {
-    const guide = await signup('guideperson', 'guide');
+    const guide = await login('guideperson', 'guide');
     await createTour('Cheap Valley Walk', { guides: [guide.id] });
     const { body } = await call('GET', '/api/v1/tours/slug/cheap-valley-walk');
     assert.deepEqual(Object.keys(body.data.data.guides[0]).sort(), [
@@ -304,8 +402,8 @@ describe('API', { skip }, () => {
   });
 
   test('reviews need a booking, use the logged-in user and update ratings', async () => {
-    const author = await signup('sitasharma');
-    const other = await signup('ramsharma');
+    const author = await login('sitasharma');
+    const other = await login('ramsharma');
     const tour = await createTour('Cheap Valley Walk');
     const body = { tour: tour.id, review: 'Lovely', rating: 3, user: other.id };
     const submit = () =>
@@ -340,7 +438,7 @@ describe('API', { skip }, () => {
   });
 
   test('checkout sends Stripe the tour, price and return address', async () => {
-    const user = await signup('sitasharma');
+    const user = await login('sitasharma');
     const tour = await createTour('Cheap Valley Walk');
     const create = mock.method(
       getStripe().checkout.sessions,
@@ -367,8 +465,8 @@ describe('API', { skip }, () => {
   });
 
   test('a booking is only recorded for the payer of a paid session', async () => {
-    const payer = await signup('sitasharma');
-    const other = await signup('ramsharma');
+    const payer = await login('sitasharma');
+    const other = await login('ramsharma');
     const tour = await createTour('Cheap Valley Walk');
     let session = paidSession('cs_test_1', tour.id, payer.id);
     mock.method(getStripe().checkout.sessions, 'retrieve', async () => session);
@@ -395,7 +493,7 @@ describe('API', { skip }, () => {
   });
 
   test('the same payment arriving many times at once makes one booking', async () => {
-    const user = await signup('sitasharma');
+    const user = await login('sitasharma');
     const tour = await createTour('Cheap Valley Walk');
     const session = paidSession('cs_test_race', tour.id, user.id);
     const results = await Promise.all(
@@ -406,7 +504,7 @@ describe('API', { skip }, () => {
   });
 
   test('the webhook needs a valid Stripe signature', async () => {
-    const user = await signup('sitasharma');
+    const user = await login('sitasharma');
     const tour = await createTour('Cheap Valley Walk');
     const payload = JSON.stringify({
       id: 'evt_1',
@@ -432,7 +530,7 @@ describe('API', { skip }, () => {
   });
 
   test('recommendations fall back to popular tours, then use bookings', async () => {
-    const user = await signup('sitasharma');
+    const user = await login('sitasharma');
     const booked = await createTour('Mountain Trek Alpha');
     await createTour('Mountain Trek Bravo');
 
@@ -453,7 +551,7 @@ describe('API', { skip }, () => {
   test('errors are JSON with a clear message', async () => {
     assert.equal((await call('GET', '/api/v1/nope')).status, 404);
     assert.equal((await call('GET', '/api/v1/tours/not-an-id')).status, 400);
-    const malformed = await call('POST', '/api/v1/users/login', { body: '{' });
+    const malformed = await call('POST', '/api/v1/users/google', { body: '{' });
     assert.equal(malformed.status, 400);
   });
 });

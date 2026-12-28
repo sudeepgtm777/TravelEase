@@ -60,23 +60,3 @@ export const loginLimiter = buildLimiter(
   'Too many login attempts, please try again later.',
   { skipSuccessfulRequests: true },
 );
-
-export const signupLimiter = buildLimiter(
-  env.RATE_LIMIT_SIGNUP_MAX,
-  'Too many sign-up attempts, please try again later.',
-);
-
-export const passwordResetLimiter = buildLimiter(
-  env.RATE_LIMIT_PASSWORD_RESET_MAX,
-  'Too many password reset requests, please try again later.',
-);
-
-/**
- * Separate from loginLimiter on purpose: people reset their password right after
- * failing to log in, and must not already be out of attempts by then.
- */
-export const passwordChangeLimiter = buildLimiter(
-  env.RATE_LIMIT_LOGIN_MAX,
-  'Too many attempts, please try again later.',
-  { skipSuccessfulRequests: true },
-);

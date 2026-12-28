@@ -1,10 +1,6 @@
 import nodemailer from 'nodemailer';
 import { env, isProduction } from '../config/env';
-import {
-  passwordResetEmail,
-  welcomeEmail,
-  type EmailContent,
-} from './emailTemplates';
+import { welcomeEmail, type EmailContent } from './emailTemplates';
 
 interface Recipient {
   name: string;
@@ -37,12 +33,3 @@ async function send(to: Recipient, content: EmailContent) {
 /** Not sent at the moment: signup has never had this turned on. */
 export const sendWelcomeEmail = (user: Recipient) =>
   send(user, welcomeEmail(firstName(user), `${env.FRONTEND_URL}/me`));
-
-export const sendPasswordResetEmail = (user: Recipient, token: string) =>
-  send(
-    user,
-    passwordResetEmail(
-      firstName(user),
-      `${env.FRONTEND_URL}/reset-password/${token}`,
-    ),
-  );

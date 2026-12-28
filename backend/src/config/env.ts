@@ -19,7 +19,27 @@ const envSchema = z.object({
   JWT_SECRET: z.string(),
   JWT_EXPIRES_IN: z.string().default('90d'),
 
-  // Public address of the Next.js site, used in emails and Stripe redirects.
+  // Google login. The secret must never reach the browser.
+  GOOGLE_CLIENT_ID: z
+    .string()
+    // Browsers add "http://" when the ID is copied as a link.
+    .transform((value) => value.trim().replace(/^https?:\/\/|\/$/g, ''))
+    .optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  // Google accounts that become admin when they log in, comma separated.
+  ADMIN_EMAILS: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.email('must be email addresses separated by commas'))),
+
+  // Public address of the Next.js site, used for Google login, emails and
+  // Stripe redirects.
   FRONTEND_URL: z.url().default('http://localhost:3000'),
   CORS_ORIGINS: z.string().default(''),
 
@@ -27,8 +47,6 @@ const envSchema = z.object({
   PROXY_SHARED_SECRET: z.string().optional(),
   RATE_LIMIT_API_MAX: positiveInt(1000),
   RATE_LIMIT_LOGIN_MAX: positiveInt(10),
-  RATE_LIMIT_SIGNUP_MAX: positiveInt(10),
-  RATE_LIMIT_PASSWORD_RESET_MAX: positiveInt(5),
 
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),

@@ -35,11 +35,8 @@ export const protect: RequestHandler = async (req, _res, next) => {
       401,
     );
   }
-  if (user.changedPasswordAfter(issuedAt)) {
-    throw new AppError(
-      'User recently changed password! Please log in again.',
-      401,
-    );
+  if (user.sessionEnded(issuedAt)) {
+    throw new AppError('Your session has ended. Please log in again.', 401);
   }
 
   req.user = user;
