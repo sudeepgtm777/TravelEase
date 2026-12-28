@@ -1,0 +1,20 @@
+node_modules/
+.next/
+out/
+build/
+.vercel/
+coverage/
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# generated
+next-env.d.ts
+*.tsbuildinfo
+# copied from the map SDK on every dev start and build
+public/_maptiler/
+
+.DS_Store
+npm-debug.log*

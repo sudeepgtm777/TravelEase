@@ -1,0 +1,71 @@
+import type { RequestHandler } from 'express';
+import { currentUser } from '../middleware/auth.middleware';
+import { ReviewModel } from '../models/review.model';
+import { hasBookedTour } from '../services/booking.service';
+import { AppError } from '../utils/appError';
+import { listDocuments } from '../utils/listQuery';
+import {
+  createReviewSchema,
+  updateReviewSchema,
+} from '../validations/review.validation';
+import * as factory from './handlerFactory';
+
+// `tourId` is present when mounted under /tours/:tourId/reviews.
+type TourParams = { tourId?: string };
+
+export const getAllReviews: RequestHandler<TourParams> = async (req, res) => {
+  const { tourId } = req.params;
+  const reviews = await listDocuments(
+    ReviewModel,
+    req.query,
+    {
+      filters: { rating: 'number', tour: 'id', user: 'id', createdAt: 'date' },
+      selectable: ['review'],
+    },
+    tourId ? { tour: tourId } : {},
+  );
+  factory.sendList(res, reviews);
+};
+
+export const createReview: RequestHandler<TourParams> = async (req, res) => {
+  const input = createReviewSchema.parse({
+    ...req.body,
+    tour: req.params.tourId ?? req.body?.tour,
+  });
+  const user = currentUser(req);
+
+  if (!(await hasBookedTour(user.id, input.tour))) {
+    throw new AppError(
+      'You must purchase this tour before writing a review.',
+      403,
+    );
+  }
+  if (await ReviewModel.exists({ tour: input.tour, user: user._id })) {
+    throw new AppError('The user has created the Review already!', 400);
+  }
+
+  const review = await ReviewModel.create({ ...input, user: user._id });
+  factory.sendDocument(res, review, 201);
+};
+
+/** Lets people change their own reviews, and admins change any review. */
+export const requireReviewOwner: RequestHandler<{ id: string }> = async (
+  req,
+  _res,
+  next,
+) => {
+  const user = currentUser(req);
+  if (user.role !== 'admin') {
+    const owned = await ReviewModel.exists({
+      _id: req.params.id,
+      user: user._id,
+    });
+    if (!owned)
+      throw new AppError('You can only change your own reviews.', 403);
+  }
+  next();
+};
+
+export const getReview = factory.getOne(ReviewModel);
+export const updateReview = factory.updateOne(ReviewModel, updateReviewSchema);
+export const deleteReview = factory.deleteOne(ReviewModel);

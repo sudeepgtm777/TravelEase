@@ -1,0 +1,23 @@
+import { defineConfig, globalIgnores } from 'eslint/config';
+import nextVitals from 'eslint-config-next/core-web-vitals';
+import nextTs from 'eslint-config-next/typescript';
+
+const eslintConfig = defineConfig([
+  ...nextVitals,
+  ...nextTs,
+  globalIgnores([
+    '.next/**',
+    'out/**',
+    'build/**',
+    'next-env.d.ts',
+    'public/_maptiler/**',
+  ]),
+  {
+    rules: {
+      // Photos are already resized by the backend and sized by the stylesheet.
+      '@next/next/no-img-element': 'off',
+    },
+  },
+]);
+
+export default eslintConfig;
