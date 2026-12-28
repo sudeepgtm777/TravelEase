@@ -21,14 +21,3 @@ export default function FormField({
     </div>
   );
 }
-
-export function PasswordField(props: FormFieldProps) {
-  return (
-    <FormField
-      type="password"
-      placeholder="••••••••"
-      minLength={8}
-      {...props}
-    />
-  );
-}

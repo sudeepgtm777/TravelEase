@@ -39,7 +39,7 @@ export default function Header({ user }: { user: User | null }) {
             <Link className="nav__el" href="/login">
               Login
             </Link>
-            <Link className="nav__el nav__el--cta" href="/signup">
+            <Link className="nav__el nav__el--cta" href="/login">
               Sign Up
             </Link>
           </>

@@ -17,6 +17,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
+  // Accounts are created on the login page now; old links should still work.
+  async redirects() {
+    return [{ source: '/signup', destination: '/login', permanent: false }];
+  },
   // Tour and user photos live with the backend, which handles uploads.
   // These URLs are fixed when the site is built.
   async rewrites() {

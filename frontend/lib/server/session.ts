@@ -16,7 +16,7 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
     const { data } = await backendGet<{ data: { data: User } }>('/users/me');
     return data.data;
   } catch (error) {
-    // The token expired, or the account or its password changed.
+    // The token expired, or the account was removed or linked to Google.
     if (error instanceof BackendError && error.status === 401) return null;
     throw error;
   }

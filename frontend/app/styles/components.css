@@ -41,14 +41,41 @@ body [data-sonner-toast] {
   }
 }
 
-.forgot-password-link {
-  display: inline-block;
-  margin-left: 2rem;
-  font-size: 1.4rem;
-  color: #445276;
-}
 .form__hint {
   font-size: 1.5rem;
+}
+.form__hint--error {
+  color: #8b0000;
+}
+.form__input:read-only {
+  color: #777;
+  cursor: default;
+}
+
+/* The logo needs a light background, so this button keeps one in every state. */
+.btn.btn--google,
+.btn.btn--google:focus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2rem;
+  padding: 1.4rem 1rem;
+  white-space: nowrap;
+  background-color: #fff;
+  color: #333;
+  border: 1px solid #c9c9c9;
+}
+.btn.btn--google:focus-visible {
+  outline: 3px solid #206387;
+  outline-offset: 2px;
+}
+.btn--google svg {
+  width: 2rem;
+  height: 2rem;
+}
+.login-form__note {
+  margin-top: 2.5rem;
+  text-align: center;
 }
 
 .star-rating {
