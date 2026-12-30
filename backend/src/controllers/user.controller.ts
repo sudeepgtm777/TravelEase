@@ -1,11 +1,7 @@
 import type { RequestHandler } from 'express';
 import { currentUser } from '../middleware/auth.middleware';
 import { UserModel } from '../models/user.model';
-import { AppError } from '../utils/appError';
-import {
-  adminUpdateUserSchema,
-  updateMeSchema,
-} from '../validations/user.validation';
+import { updateMeSchema } from '../validations/user.validation';
 import * as factory from './handlerFactory';
 
 export const getMe: RequestHandler = (req, res) => {
@@ -15,7 +11,6 @@ export const getMe: RequestHandler = (req, res) => {
 export const updateMe: RequestHandler = async (req, res) => {
   const user = currentUser(req);
   user.set(updateMeSchema.parse(req.body ?? {}));
-  if (req.file) user.photo = req.file.filename;
   await user.save({ validateModifiedOnly: true });
 
   res.status(200).json({ status: 'success', data: { user } });
@@ -25,18 +20,3 @@ export const deleteMe: RequestHandler = async (req, res) => {
   await UserModel.updateOne({ _id: currentUser(req)._id }, { active: false });
   res.status(204).end();
 };
-
-export const createUser: RequestHandler = () => {
-  throw new AppError(
-    'Accounts are created when someone first logs in with Google.',
-    501,
-  );
-};
-
-export const getAllUsers = factory.getAll(UserModel, {
-  filters: { name: 'string', email: 'string', role: 'string' },
-  selectable: ['photo'],
-});
-export const getUser = factory.getOne(UserModel);
-export const updateUser = factory.updateOne(UserModel, adminUpdateUserSchema);
-export const deleteUser = factory.deleteOne(UserModel);
