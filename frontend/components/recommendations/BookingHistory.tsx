@@ -1,4 +1,5 @@
 import { formatRupees } from '@/lib/format';
+import { tourPhotoUrl } from '@/lib/photos';
 import type { TourSummary } from '@/lib/types';
 import StatItem from './StatItem';
 
@@ -21,7 +22,7 @@ export default function BookingHistory({ tours }: { tours: TourSummary[] }) {
             // The same tour can be booked more than once.
             <div className="history-card" key={`${tour._id}-${index}`}>
               <div className="history-image">
-                <img src={`/img/tours/${tour.imageCover}`} alt={tour.name} />
+                <img src={tourPhotoUrl(tour.imageCover)} alt={tour.name} />
                 <div className="history-badge">{tour.difficulty}</div>
               </div>
               <div className="history-content">
