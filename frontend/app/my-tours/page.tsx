@@ -6,7 +6,6 @@ import { getMyTours } from '@/lib/server/tours';
 export const metadata: Metadata = { title: 'My Tours' };
 
 export default async function MyToursPage() {
-  const user = await requireUser('/my-tours');
-  const tours = await getMyTours();
-  return <TourOverview tours={tours} isAdmin={user.role === 'admin'} />;
+  await requireUser('/my-tours');
+  return <TourOverview tours={await getMyTours()} />;
 }
