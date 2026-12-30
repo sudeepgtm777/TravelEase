@@ -41,6 +41,8 @@ const envSchema = z.object({
   // Public address of the Next.js site, used for Google login, emails and
   // Stripe redirects.
   FRONTEND_URL: z.url().default('http://localhost:3000'),
+  // Public address of the admin panel, used for its Google login.
+  ADMIN_URL: z.url().optional(),
   CORS_ORIGINS: z.string().default(''),
 
   // Shared with the frontend server so it can tell us each visitor's address.
@@ -50,6 +52,11 @@ const envSchema = z.object({
 
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
+
+  // Tour photos. Vercel adds one of these when a Blob store is connected;
+  // without them, photos are saved in public/img/tours.
+  BLOB_READ_WRITE_TOKEN: z.string().optional(),
+  BLOB_STORE_ID: z.string().optional(),
 
   EMAIL_FROM: z.string().optional(),
   EMAIL_HOST: z.string().optional(),
@@ -79,9 +86,17 @@ if (!parsed.success) {
   );
 }
 
+const withoutSlash = (url: string) => url.replace(/\/$/, '');
+
+// A deployed API must never send people to localhost.
+const adminUrl =
+  parsed.data.ADMIN_URL ??
+  (process.env.VERCEL ? undefined : 'http://localhost:3001');
+
 export const env = {
   ...parsed.data,
-  FRONTEND_URL: parsed.data.FRONTEND_URL.replace(/\/$/, ''),
+  FRONTEND_URL: withoutSlash(parsed.data.FRONTEND_URL),
+  ADMIN_URL: adminUrl && withoutSlash(adminUrl),
 };
 
 export const isProduction = env.NODE_ENV === 'production';
