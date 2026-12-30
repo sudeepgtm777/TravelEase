@@ -4,6 +4,7 @@ export interface User {
   _id: string;
   name: string;
   email: string;
+  /** A Google picture address or a file name; see lib/photos.ts. */
   photo: string;
   role: UserRole;
 }
@@ -58,6 +59,8 @@ export interface TourSummary {
   startLocation?: { description?: string };
   startDates?: string[];
   locations?: TourLocation[];
+  /** Hidden from the website; only set in the visitor's own bookings. */
+  secretTour?: boolean;
 }
 
 export interface Tour extends TourSummary {
