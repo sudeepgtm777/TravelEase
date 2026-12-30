@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { loginUrl } from '@/lib/return-url';
+import { tourPhotoUrl } from '@/lib/photos';
 import type { Tour } from '@/lib/types';
 import BookTourButton from './BookTourButton';
 
@@ -19,7 +20,7 @@ export default function TourCta({ tour, isLoggedIn }: TourCtaProps) {
           <img
             key={image}
             className={`cta__img cta__img--${index + 1}`}
-            src={`/img/tours/${image}`}
+            src={tourPhotoUrl(image)}
             alt=""
           />
         ))}

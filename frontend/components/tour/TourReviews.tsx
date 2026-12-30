@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Icon from '@/components/Icon';
+import UserPhoto from '@/components/UserPhoto';
 import { loginUrl } from '@/lib/return-url';
 import type { Review, Tour, User } from '@/lib/types';
 import ReviewForm from './ReviewForm';
@@ -11,9 +12,9 @@ function ReviewCard({ review }: { review: Review }) {
   return (
     <div className="reviews__card">
       <div className="reviews__avatar">
-        <img
+        <UserPhoto
           className="reviews__avatar-img"
-          src={`/img/users/${review.user?.photo ?? 'default.jpg'}`}
+          photo={review.user?.photo}
           alt={name}
         />
         <h6 className="reviews__user">{name}</h6>

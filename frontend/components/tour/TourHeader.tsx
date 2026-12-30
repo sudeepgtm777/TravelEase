@@ -1,4 +1,5 @@
 import Icon from '@/components/Icon';
+import { tourPhotoUrl } from '@/lib/photos';
 import type { Tour } from '@/lib/types';
 
 export default function TourHeader({ tour }: { tour: Tour }) {
@@ -8,7 +9,7 @@ export default function TourHeader({ tour }: { tour: Tour }) {
         <div className="header__hero-overlay">&nbsp;</div>
         <img
           className="header__hero-img"
-          src={`/img/tours/${tour.imageCover}`}
+          src={tourPhotoUrl(tour.imageCover)}
           alt={tour.name}
         />
       </div>
