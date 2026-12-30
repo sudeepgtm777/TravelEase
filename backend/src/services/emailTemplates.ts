@@ -76,9 +76,9 @@ export const welcomeEmail = (firstName: string, url: string) =>
     paragraphsBefore: [
       `Hi ${firstName},`,
       "Welcome to TravelEase, we're glad to have you 🙏",
-      "We're all a big family here, so make sure to upload your user photo so we get to know you a bit better!",
+      "We're all a big family here, so have a look around and find your next trip!",
     ],
-    button: { label: 'Upload user photo', url },
+    button: { label: 'View your account', url },
     paragraphsAfter: [
       "If you need any help with booking your next tour, please don't hesitate to contact me!",
       '- Regards TravelEase',
