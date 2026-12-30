@@ -6,12 +6,21 @@ const point = z.object({
   type: z.literal('Point').default('Point'),
   coordinates: z
     .array(z.number())
-    .length(2, 'Coordinates must be [longitude, latitude]'),
+    .length(2, 'Coordinates must be [longitude, latitude]')
+    .refine(
+      ([lng, lat]) => Math.abs(lng) <= 180 && Math.abs(lat) <= 90,
+      'Coordinates must be a real place on the map',
+    ),
   address: z.string().optional(),
   description: z.string().optional(),
 });
 
 const text = z.string().optional();
+
+/** What the photo upload returned: a full address, or a file name. */
+const photo = z
+  .string({ error: 'A tour must have a Cover Image!!' })
+  .regex(/^(https:\/\/[^\s"'<>\\]+|[\w.-]+)$/, 'Invalid photo');
 
 const itineraryDay = z.object({
   day: z.number().optional(),
@@ -38,11 +47,12 @@ export const createTourSchema = z.object({
   priceDiscount: numeric('Discount price').optional(),
   summary: z.string({ error: 'A tour must have a description!!' }),
   description: text,
-  imageCover: z.string({ error: 'A tour must have a Cover Image!!' }),
-  images: z.array(z.string()).optional(),
+  imageCover: photo,
+  images: z.array(photo).optional(),
   startDates: z.array(z.coerce.date()).optional(),
   secretTour: z.boolean().optional(),
-  startLocation: point.optional(),
+  // The map searches cannot store a tour without it.
+  startLocation: point,
   locations: z.array(point.extend({ day: z.number().optional() })).optional(),
   guides: z.array(objectId('guide')).optional(),
   itinerary: z.array(itineraryDay).optional(),
