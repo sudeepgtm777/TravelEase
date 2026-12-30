@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
+import UserPhoto from '@/components/UserPhoto';
 import { showAlert } from '@/lib/alerts';
 import { api, errorMessage } from '@/lib/axios';
 import type { User } from '@/lib/types';
@@ -13,16 +14,10 @@ export default function ProfileForm({ user }: { user: User }) {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const photo = data.get('photo');
-    // Browsers send an empty file when none was chosen.
-    if (photo instanceof File && photo.size === 0) data.delete('photo');
-
+    const name = new FormData(event.currentTarget).get('name');
     setBusy(true);
     try {
-      await api.patch('/users/updateMe', data);
-      form.querySelector<HTMLInputElement>('#photo')!.value = '';
+      await api.patch('/users/updateMe', { name });
       showAlert('success', 'Settings updated successfully!');
       router.refresh();
     } catch (error) {
@@ -49,20 +44,13 @@ export default function ProfileForm({ user }: { user: User }) {
         readOnly
         groupClassName="ma-bt-md"
       />
-      <div className="form__group form__photo-upload">
-        <img
+      <div className="form__group form__photo">
+        <UserPhoto
           className="form__user-photo"
-          src={`/img/users/${user.photo}`}
-          alt="Your current photo"
+          photo={user.photo}
+          alt="Your photo"
         />
-        <input
-          className="form__upload"
-          type="file"
-          accept="image/*"
-          id="photo"
-          name="photo"
-        />
-        <label htmlFor="photo">Choose new Photo</label>
+        <span>Your photo comes from your Google account.</span>
       </div>
       <div className="form__group right">
         <button
