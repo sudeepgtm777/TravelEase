@@ -1025,18 +1025,6 @@ body {
   margin-right: 2rem;
 }
 
-.admin-nav {
-  margin-top: 5.5rem;
-}
-.admin-nav__heading {
-  margin: 0 5rem 1.5rem 4rem;
-  padding-bottom: 3px;
-  font-size: 1.2rem;
-  text-transform: uppercase;
-  color: #f2f2f2;
-  border-bottom: 1px solid currentColor;
-}
-
 .card-container {
   max-width: 120rem;
   margin: 0 auto;
@@ -1241,7 +1229,7 @@ body {
   margin-bottom: 0.75rem;
 }
 
-.form__photo-upload {
+.form__photo {
   display: -webkit-box;
   display: -ms-flexbox;
   display: flex;
@@ -1256,39 +1244,6 @@ body {
   width: 7.5rem;
   border-radius: 50%;
   margin-right: 2rem;
-}
-
-.form__upload {
-  width: 0.1px;
-  height: 0.1px;
-  opacity: 0;
-  overflow: hidden;
-  position: absolute;
-  z-index: -1;
-}
-
-.form__upload:focus + label {
-  outline: 3px solid #445276;
-  outline-offset: 3px;
-}
-
-.form__upload + label {
-  color: #445276;
-  display: inline-block;
-  text-decoration: none;
-  border-bottom: 1px solid #445276;
-  padding: 3px;
-  -webkit-transition: all 0.2s;
-  transition: all 0.2s;
-  cursor: pointer;
-}
-.form__upload + label:hover {
-  background-color: #445276;
-  color: #fff;
-  -webkit-box-shadow: 0 1rem 2rem rgba(0, 0, 0, 0.15);
-  box-shadow: 0 1rem 2rem rgba(0, 0, 0, 0.15);
-  -webkit-transform: translateY(-2px);
-  transform: translateY(-2px);
 }
 
 .nav__text-short {
@@ -1421,9 +1376,6 @@ body {
   .form__input {
     font-size: 2rem !important;
     margin-bottom: 2rem;
-  }
-  .form__upload + label {
-    font-size: 2.2rem;
   }
   .form__user-photo {
     height: 10rem;
@@ -1607,9 +1559,6 @@ body {
   .form__input {
     font-size: 1.6rem !important;
     margin-bottom: 2rem;
-  }
-  .form__upload + label {
-    font-size: 1.8rem;
   }
   .form__user-photo {
     height: 10rem;
