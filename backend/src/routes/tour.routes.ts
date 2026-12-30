@@ -1,10 +1,6 @@
 import { Router } from 'express';
 import * as tours from '../controllers/tour.controller';
 import { protect, restrictTo } from '../middleware/auth.middleware';
-import {
-  resizeTourImages,
-  uploadTourImages,
-} from '../middleware/upload.middleware';
 import reviewRoutes from './review.routes';
 
 const router = Router();
@@ -26,21 +22,7 @@ router.get(
 router.get('/distances/:latlng/unit/:unit', tours.getDistances);
 router.get('/slug/:slug', tours.getTourBySlug);
 
-router
-  .route('/')
-  .get(tours.getAllTours)
-  .post(protect, restrictTo('admin'), tours.createTour);
-
-router
-  .route('/:id')
-  .get(tours.getTour)
-  .patch(
-    protect,
-    restrictTo('admin'),
-    uploadTourImages,
-    resizeTourImages,
-    tours.updateTour,
-  )
-  .delete(protect, restrictTo('admin'), tours.deleteTour);
+router.get('/', tours.getAllTours);
+router.get('/:id', tours.getTour);
 
 export default router;
