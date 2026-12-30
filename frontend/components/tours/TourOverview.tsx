@@ -4,10 +4,9 @@ import TourCard from './TourCard';
 
 interface TourOverviewProps {
   tours: TourSummary[];
-  isAdmin: boolean;
 }
 
-export default function TourOverview({ tours, isAdmin }: TourOverviewProps) {
+export default function TourOverview({ tours }: TourOverviewProps) {
   return (
     <>
       <div className="hero">
@@ -24,7 +23,7 @@ export default function TourOverview({ tours, isAdmin }: TourOverviewProps) {
       <main className="main main--overview">
         <div className="card-container">
           {tours.map((tour) => (
-            <TourCard key={tour._id} tour={tour} isAdmin={isAdmin} />
+            <TourCard key={tour._id} tour={tour} />
           ))}
         </div>
       </main>
