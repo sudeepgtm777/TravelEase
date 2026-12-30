@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import UserPhoto from '@/components/UserPhoto';
 import type { User } from '@/lib/types';
 import LogoutButton from './LogoutButton';
 
@@ -26,9 +27,9 @@ export default function Header({ user }: { user: User | null }) {
             </Link>
             <LogoutButton />
             <Link className="nav__el" href="/me">
-              <img
+              <UserPhoto
                 className="nav__user-img"
-                src={`/img/users/${user.photo}`}
+                photo={user.photo}
                 alt={`Photo of ${user.name}`}
               />
               <span>{user.name.split(' ')[0]}</span>

@@ -1,4 +1,5 @@
 import Icon from '@/components/Icon';
+import UserPhoto from '@/components/UserPhoto';
 import { formatMonth } from '@/lib/format';
 import type { Tour } from '@/lib/types';
 
@@ -37,9 +38,9 @@ export default function TourFacts({ tour }: { tour: Tour }) {
             <h2 className="heading-secondary ma-bt-lg">Your tour guides</h2>
             {tour.guides.map((guide) => (
               <div className="overview-box__detail" key={guide._id}>
-                <img
+                <UserPhoto
                   className="overview-box__img"
-                  src={`/img/users/${guide.photo}`}
+                  photo={guide.photo}
                   alt={guide.name}
                 />
                 {guide.role === 'guide' && (

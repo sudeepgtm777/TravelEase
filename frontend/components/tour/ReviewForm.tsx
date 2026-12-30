@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import Icon from '@/components/Icon';
+import UserPhoto from '@/components/UserPhoto';
 import { showAlert } from '@/lib/alerts';
 import { api, errorMessage } from '@/lib/axios';
 import type { User } from '@/lib/types';
@@ -76,9 +77,9 @@ export default function ReviewForm({ tourId, user }: ReviewFormProps) {
       {open && (
         <form className="review-form" onSubmit={submit}>
           <div className="reviews__avatar">
-            <img
+            <UserPhoto
               className="reviews__avatar-img"
-              src={`/img/users/${user.photo}`}
+              photo={user.photo}
               alt={user.name}
             />
             <h6 className="reviews__user">{user.name}</h6>

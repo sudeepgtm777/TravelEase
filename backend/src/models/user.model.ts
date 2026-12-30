@@ -13,6 +13,7 @@ export type UserRole = (typeof USER_ROLES)[number];
 export interface User {
   name: string;
   email: string;
+  /** The address of the Google picture, or a file name in public/img/users. */
   photo: string;
   role: UserRole;
   /** Missing until the owner of an older account first logs in with Google. */
@@ -80,10 +81,13 @@ const userSchema = new Schema<User, UserModel, UserMethods>(
 );
 
 // Deactivated accounts are invisible to every find query, unless it asks for them.
-userSchema.pre(/^find/, function (this: Query<unknown, User>) {
-  if (this.getOptions().includeInactive) return;
-  this.where({ active: { $ne: false } });
-});
+userSchema.pre(
+  /^(find|countDocuments)/,
+  function (this: Query<unknown, User>) {
+    if (this.getOptions().includeInactive) return;
+    this.where({ active: { $ne: false } });
+  },
+);
 
 userSchema.methods.sessionEnded = function (jwtIssuedAt) {
   if (!this.passwordChangedAt) return false;

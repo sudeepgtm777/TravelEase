@@ -3,11 +3,9 @@ import { TourModel } from '../models/tour.model';
 import { AppError } from '../utils/appError';
 import { listDocuments, type ListOptions } from '../utils/listQuery';
 import {
-  createTourSchema,
   distancesParamsSchema,
   monthlyPlanParamsSchema,
   toursWithinParamsSchema,
-  updateTourSchema,
 } from '../validations/tour.validation';
 import * as factory from './handlerFactory';
 
@@ -41,7 +39,7 @@ const listOptions: ListOptions = {
 export const getAllTours = factory.getAll(TourModel, listOptions);
 
 export const getTopTours: RequestHandler = async (req, res) => {
-  const tours = await listDocuments(
+  const { docs } = await listDocuments(
     TourModel,
     {
       ...req.query,
@@ -51,10 +49,12 @@ export const getTopTours: RequestHandler = async (req, res) => {
     },
     listOptions,
   );
-  factory.sendList(res, tours);
+  factory.sendList(res, docs);
 };
 
-export const getTour = factory.getOne(TourModel, { path: 'reviews' });
+export const getTour = factory.getOne(TourModel, {
+  populate: { path: 'reviews' },
+});
 
 export const getTourBySlug: RequestHandler<{ slug: string }> = async (
   req,
@@ -66,10 +66,6 @@ export const getTourBySlug: RequestHandler<{ slug: string }> = async (
   if (!tour) throw new AppError('There is no tour with that name!!', 404);
   factory.sendDocument(res, tour);
 };
-
-export const createTour = factory.createOne(TourModel, createTourSchema);
-export const updateTour = factory.updateOne(TourModel, updateTourSchema);
-export const deleteTour = factory.deleteOne(TourModel);
 
 export const getTourStats: RequestHandler = async (_req, res) => {
   const stats = await TourModel.aggregate([

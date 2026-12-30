@@ -35,14 +35,6 @@ export default async function AccountPage() {
             <NavItem href="/me" text="Settings" icon="settings" active />
             <NavItem href="/my-tours" text="My bookings" icon="briefcase" />
           </ul>
-          {user.role === 'admin' && (
-            <div className="admin-nav">
-              <h5 className="admin-nav__heading">Admin</h5>
-              <ul className="side-nav">
-                <NavItem href="/" text="Manage tours" icon="map" />
-              </ul>
-            </div>
-          )}
         </nav>
 
         <div className="user-view__content">

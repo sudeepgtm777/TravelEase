@@ -17,6 +17,7 @@
     "seed:delete": "ts-node --files seed/seed.ts --delete"
   },
   "dependencies": {
+    "@vercel/blob": "^3.0.1",
     "compression": "^1.8.1",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",

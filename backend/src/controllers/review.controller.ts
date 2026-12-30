@@ -15,16 +15,21 @@ type TourParams = { tourId?: string };
 
 export const getAllReviews: RequestHandler<TourParams> = async (req, res) => {
   const { tourId } = req.params;
-  const reviews = await listDocuments(
+  const { docs, total } = await listDocuments(
     ReviewModel,
     req.query,
     {
       filters: { rating: 'number', tour: 'id', user: 'id', createdAt: 'date' },
       selectable: ['review'],
+      populate: {
+        path: 'tour',
+        select: 'name slug',
+        options: { includeHidden: true },
+      },
     },
     tourId ? { tour: tourId } : {},
   );
-  factory.sendList(res, reviews);
+  factory.sendList(res, docs, total);
 };
 
 export const createReview: RequestHandler<TourParams> = async (req, res) => {

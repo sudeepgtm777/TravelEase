@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { formatRupees } from '@/lib/format';
+import { tourPhotoUrl } from '@/lib/photos';
 import type { Recommendation } from '@/lib/types';
 import StatItem from './StatItem';
 
@@ -68,7 +69,7 @@ export default function RecommendationSection({
               key={`${tour._id}-${index}`}
             >
               <div className="tour-image">
-                <img src={`/img/tours/${tour.imageCover}`} alt={tour.name} />
+                <img src={tourPhotoUrl(tour.imageCover)} alt={tour.name} />
                 <div className={section.badgeClass}>{section.badge(item)}</div>
               </div>
               <div className="tour-content">

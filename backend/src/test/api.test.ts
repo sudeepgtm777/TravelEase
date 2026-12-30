@@ -1,15 +1,17 @@
 import { TEST_DATABASE } from './setup';
 import assert from 'node:assert/strict';
-import type { Server } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, beforeEach, describe, mock, test } from 'node:test';
 import type { TokenPayload } from 'google-auth-library';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
+import sharp from 'sharp';
 import type Stripe from 'stripe';
 import { createApp } from '../app/createApp';
 import { connectDB } from '../config/db';
 import { BookingModel } from '../models/booking.model';
+import { CancelledPaymentModel } from '../models/cancelledPayment.model';
 import { ReviewModel } from '../models/review.model';
 import { TourModel } from '../models/tour.model';
 import { UserModel, type UserRole } from '../models/user.model';
@@ -74,13 +76,17 @@ describe('API', { skip }, () => {
     identity: Partial<TokenPayload>,
     // A new visitor each time, so refused logins do not add up across tests.
     headers = visitor(`198.51.100.${(visitors += 1)}`),
+    app?: string,
   ) => {
     fakeGoogle(identity);
     return call('POST', '/api/v1/users/google', {
-      body: { code: 'fake-code' },
+      body: { code: 'fake-code', app },
       headers,
     });
   };
+
+  const adminLogin = (identity: Partial<TokenPayload>) =>
+    googleLogin(identity, undefined, 'admin');
 
   const identityOf = (username: string) => ({
     sub: `google-${username}`,
@@ -151,7 +157,13 @@ describe('API', { skip }, () => {
 
   beforeEach(async () => {
     mock.restoreAll();
-    for (const model of [UserModel, TourModel, ReviewModel, BookingModel]) {
+    for (const model of [
+      UserModel,
+      TourModel,
+      ReviewModel,
+      BookingModel,
+      CancelledPaymentModel,
+    ]) {
       await (model as mongoose.Model<unknown>).deleteMany();
     }
   });
@@ -371,7 +383,7 @@ describe('API', { skip }, () => {
     const user = await login('sitasharma');
     const admin = await login('adminperson', 'admin');
     const tour = await createTour('Cheap Valley Walk');
-    const path = `/api/v1/tours/${tour.id}`;
+    const path = `/api/v1/admin/tours/${tour.id}`;
 
     assert.equal((await call('DELETE', path)).status, 401);
     assert.equal((await call('DELETE', path, user)).status, 403);
@@ -386,7 +398,320 @@ describe('API', { skip }, () => {
     assert.equal((await call('PATCH', path, tooHigh)).status, 400);
 
     assert.equal((await call('DELETE', path, admin)).status, 200);
-    assert.equal((await call('GET', path)).status, 404);
+    assert.equal((await call('GET', path, admin)).status, 404);
+  });
+
+  test('the admin panel has its own Google return address', async () => {
+    const urlFor = (app: string) =>
+      call(
+        'GET',
+        `/api/v1/users/google/url?state=a-random-state-value-123&app=${app}`,
+      );
+    const { body } = await urlFor('admin');
+    assert.equal(
+      new URL(body.url).searchParams.get('redirect_uri'),
+      'https://admin.example/auth/google/callback',
+    );
+    assert.equal((await urlFor('https://evil.example')).status, 400);
+
+    await adminLogin(identityOf('boss'));
+    const { getToken } = getGoogleClient() as unknown as {
+      getToken: { mock: { calls: { arguments: unknown[] }[] } };
+    };
+    assert.deepEqual(getToken.mock.calls[0].arguments[0], {
+      code: 'fake-code',
+      redirect_uri: 'https://admin.example/auth/google/callback',
+    });
+  });
+
+  test('only admins can log in to the admin panel, and others leave no trace', async () => {
+    assert.equal((await adminLogin(identityOf('stranger'))).status, 403);
+    assert.equal(await UserModel.countDocuments(), 0);
+
+    // An old admin account that was never linked to Google proves nothing.
+    await oldAccount('oldadmin', { role: 'admin' });
+    assert.equal((await adminLogin(identityOf('oldadmin'))).status, 403);
+    const stored = await UserModel.collection.findOne({});
+    assert.equal(stored?.role, 'admin');
+    assert.equal(stored?.googleId, undefined);
+
+    await login('sitasharma');
+    assert.equal((await adminLogin(identityOf('sitasharma'))).status, 403);
+    await login('promoted', 'admin');
+    assert.equal((await adminLogin(identityOf('promoted'))).status, 200);
+    const impostor = { ...identityOf('promoted'), sub: 'google-other' };
+    assert.equal((await adminLogin(impostor)).status, 403);
+
+    const boss = await adminLogin(identityOf('boss'));
+    assert.equal(boss.body.data.user.role, 'admin');
+    await UserModel.updateOne({ email: 'boss@gmail.com' }, { active: false });
+    assert.equal((await adminLogin(identityOf('boss'))).status, 403);
+  });
+
+  test('the Google picture is saved and refreshed at every login', async () => {
+    const photoAfter = async (picture?: string) =>
+      (await googleLogin({ ...identityOf('sitasharma'), picture })).body.data
+        .user.photo;
+    const google = 'https://lh3.googleusercontent.com/a';
+
+    assert.equal(await photoAfter(), 'default.jpg');
+    assert.equal(await photoAfter(`${google}/one=s96-c`), `${google}/one=s256-c`);
+    assert.equal(await photoAfter(`${google}/two`), `${google}/two`);
+    assert.equal(await photoAfter(), `${google}/two`);
+    assert.equal(await photoAfter('javascript:alert(1)'), `${google}/two`);
+
+    await oldAccount('ramsharma');
+    const linked = await googleLogin({
+      ...identityOf('ramsharma'),
+      picture: `${google}/ram=s96-c`,
+    });
+    assert.equal(linked.body.data.user.photo, `${google}/ram=s256-c`);
+  });
+
+  test('every admin route refuses visitors and ordinary users', async () => {
+    const user = await login('sitasharma');
+    for (const [method, path] of [
+      ['GET', 'overview'],
+      ['GET', 'tours'],
+      ['POST', 'tours'],
+      ['GET', `tours/${user.id}`],
+      ['POST', 'photos'],
+      ['GET', 'users'],
+      ['PATCH', `users/${user.id}`],
+    ]) {
+      const url = `/api/v1/admin/${path}`;
+      assert.equal((await call(method, url)).status, 401, path);
+      assert.equal((await call(method, url, user)).status, 403, path);
+    }
+    const admin = await login('boss');
+    const old = await call('POST', '/api/v1/tours', admin);
+    assert.equal(old.status, 404);
+  });
+
+  test('a tour can be created, and bad places or photos are refused', async () => {
+    const { token } = await login('boss');
+    const body = {
+      name: 'सगरमाथा आधार शिविर',
+      duration: 5,
+      maxGroupSize: 10,
+      difficulty: 'easy',
+      price: 5000,
+      summary: 'A nice trek',
+      imageCover: 'https://x.public.blob.vercel-storage.com/tours/a.jpeg',
+      startLocation: { coordinates: [83.9, 28.2], address: 'Pokhara' },
+    };
+    const create = (changes = {}) =>
+      call('POST', '/api/v1/admin/tours', {
+        token,
+        body: { ...body, ...changes },
+      });
+
+    for (const bad of [
+      { startLocation: undefined },
+      { startLocation: { coordinates: [283, 28] } },
+      { imageCover: '../../secret.jpg' },
+      { images: ['javascript:alert(1)'] },
+    ]) {
+      assert.equal((await create(bad)).status, 400, JSON.stringify(bad));
+    }
+    const created = await create();
+    assert.equal(created.status, 201);
+    assert.ok(created.body.data.data.slug);
+    assert.equal((await create()).status, 400);
+  });
+
+  test('hidden tours are for admins, and for people who booked them', async () => {
+    const admin = await login('boss');
+    const user = await login('sitasharma');
+    const tour = await createTour('Cheap Valley Walk');
+    await createTour('Pricey Peak Climb');
+    await BookingModel.create({ tour: tour.id, user: user.id, price: 1 });
+
+    const path = `/api/v1/admin/tours/${tour.id}`;
+    await call('PATCH', path, {
+      token: admin.token,
+      body: { secretTour: true },
+    });
+
+    const open = await call('GET', '/api/v1/tours');
+    assert.deepEqual([open.body.results, open.body.total], [1, 1]);
+    assert.equal((await call('GET', `/api/v1/tours/${tour.id}`)).status, 404);
+
+    const all = await call('GET', '/api/v1/admin/tours?limit=1', admin);
+    assert.deepEqual([all.body.results, all.body.total], [1, 2]);
+    const hidden = '/api/v1/admin/tours?secretTour=true&search=VALLEY';
+    assert.equal((await call('GET', hidden, admin)).body.total, 1);
+    const noRegex = '/api/v1/admin/tours?search=.*';
+    assert.equal((await call('GET', noRegex, admin)).body.total, 0);
+
+    const mine = await call('GET', '/api/v1/bookings/my-tours', user);
+    assert.equal(mine.body.data.data[0].secretTour, true);
+    const bookings = await call('GET', '/api/v1/bookings', admin);
+    assert.equal(bookings.body.data.data[0].tour.name, 'Cheap Valley Walk');
+
+    const shown = { token: admin.token, body: { secretTour: false } };
+    assert.equal((await call('PATCH', path, shown)).status, 200);
+    assert.equal((await call('GET', `/api/v1/tours/${tour.id}`)).status, 200);
+  });
+
+  test('a tour with bookings cannot be deleted', async () => {
+    const admin = await login('boss');
+    const tour = await createTour('Cheap Valley Walk', { secretTour: true });
+    const booking = await BookingModel.create({
+      tour: tour.id,
+      user: admin.id,
+      price: 1,
+    });
+    await ReviewModel.create({
+      tour: tour.id,
+      user: admin.id,
+      review: 'Nice',
+      rating: 4,
+    });
+    const reviews = await call('GET', '/api/v1/reviews', admin);
+    assert.equal(reviews.body.data.data[0].tour.name, 'Cheap Valley Walk');
+
+    const path = `/api/v1/admin/tours/${tour.id}`;
+    assert.equal((await call('DELETE', path, admin)).status, 409);
+    await call('DELETE', `/api/v1/bookings/${booking.id}`, admin);
+    assert.equal((await call('DELETE', path, admin)).status, 200);
+    assert.equal(await ReviewModel.countDocuments(), 0);
+  });
+
+  test('admins manage users but cannot lock themselves out', async () => {
+    const admin = await login('boss');
+    const user = await login('sitasharma');
+    const change = (id: string, body: object) =>
+      call('PATCH', `/api/v1/admin/users/${id}`, { token: admin.token, body });
+
+    assert.equal((await change(admin.id, { role: 'user' })).status, 400);
+    assert.equal((await change(admin.id, { active: false })).status, 400);
+    assert.equal((await change(admin.id, { role: 'admin' })).status, 200);
+
+    const guide = await change(user.id, { role: 'guide', email: 'x@y.com' });
+    assert.equal(guide.body.data.data.role, 'guide');
+    assert.equal(guide.body.data.data.email, 'sitasharma@gmail.com');
+    assert.equal((await change(user.id, { role: 'king' })).status, 400);
+
+    const off = await change(user.id, { active: false });
+    assert.equal(off.body.data.data.active, false);
+    assert.equal((await me(user.token)).status, 401);
+
+    const list = async (query: string) =>
+      (await call('GET', `/api/v1/admin/users?${query}`, admin)).body;
+    assert.equal((await list('')).total, 2);
+    const inactive = await list('active=false&search=sita');
+    assert.equal(inactive.data.data[0].active, false);
+    assert.ok(!JSON.stringify(inactive).includes('google-'));
+    assert.equal((await list('active=true')).total, 1);
+
+    await change(user.id, { active: true });
+    assert.equal((await me(user.token)).status, 200);
+  });
+
+  test('a deleted booking does not come back with the same payment', async () => {
+    const admin = await login('boss');
+    const payer = await login('sitasharma');
+    const tour = await createTour('Cheap Valley Walk');
+    const session = paidSession('cs_test_gone', tour.id, payer.id);
+    mock.method(getStripe().checkout.sessions, 'retrieve', async () => session);
+    await recordPaidSession(session);
+
+    const booking = await BookingModel.findOne();
+    const path = `/api/v1/bookings/${booking?.id}`;
+    assert.equal((await call('DELETE', path, admin)).status, 200);
+    assert.equal((await call('DELETE', path, admin)).status, 404);
+
+    const reopened = await call('POST', '/api/v1/bookings/confirm', {
+      token: payer.token,
+      body: { sessionId: 'cs_test_gone' },
+    });
+    assert.equal(reopened.status, 410);
+    assert.equal(await recordPaidSession(session), false);
+    assert.equal(await BookingModel.countDocuments(), 0);
+  });
+
+  test('the overview adds up paid bookings by month', async () => {
+    const admin = await login('boss');
+    const tour = await createTour('Cheap Valley Walk', { secretTour: true });
+    const book = (price: number, extra = {}) =>
+      BookingModel.create({ tour: tour.id, user: admin.id, price, ...extra });
+    await book(1000);
+    await book(500, { paid: false });
+    await book(300, { createdAt: new Date('2020-01-01') });
+
+    const { data } = (await call('GET', '/api/v1/admin/overview', admin)).body
+      .data;
+    assert.deepEqual(data.totals, {
+      tours: 1,
+      hiddenTours: 1,
+      users: 1,
+      reviews: 0,
+      bookings: 3,
+      revenue: 1300,
+    });
+    assert.equal(data.revenueByMonth.length, 12);
+    assert.equal(data.revenueByMonth[11].revenue, 1000);
+    assert.equal(data.revenueByMonth[0].revenue, 0);
+    assert.equal(data.topTours[0].name, 'Cheap Valley Walk');
+    assert.equal(data.topTours[0].bookings, 3);
+    assert.equal(data.latestBookings.length, 3);
+  });
+
+  test('tour photos are resized and sent to Vercel Blob', async () => {
+    const { token } = await login('boss');
+    const uploads: { path: string; auth?: string; body: Buffer }[] = [];
+    const blob = createServer(async (req, res) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const path = new URL(req.url ?? '', 'http://x').searchParams.get(
+        'pathname',
+      );
+      uploads.push({
+        path: path ?? '',
+        auth: req.headers.authorization,
+        body: Buffer.concat(chunks),
+      });
+      const url = `https://teststore.public.blob.vercel-storage.com/${path}`;
+      res.setHeader('content-type', 'application/json');
+      res.end(
+        JSON.stringify({ url, downloadUrl: url, pathname: path, etag: 'x' }),
+      );
+    }).listen(0);
+    process.env.VERCEL_BLOB_API_URL = `http://127.0.0.1:${(blob.address() as AddressInfo).port}`;
+
+    const upload = (content: Buffer, type: string) => {
+      const form = new FormData();
+      form.append('photo', new Blob([new Uint8Array(content)], { type }), 'x');
+      return call('POST', '/api/v1/admin/photos', { token, body: form });
+    };
+    try {
+      const png = await sharp({
+        create: { width: 60, height: 40, channels: 3, background: 'red' },
+      })
+        .png()
+        .toBuffer();
+      const { status, body } = await upload(png, 'image/png');
+      assert.equal(status, 201);
+      assert.match(
+        body.data.data.photo,
+        /^https:\/\/teststore\.public\.blob\.vercel-storage\.com\/tours\/tour-/,
+      );
+      const { width, height, format } = await sharp(uploads[0].body).metadata();
+      assert.deepEqual([width, height, format], [2000, 1333, 'jpeg']);
+      assert.match(uploads[0].auth ?? '', /^Bearer vercel_blob_rw_/);
+
+      const fake = await upload(Buffer.from('not an image'), 'image/png');
+      assert.equal(fake.status, 400);
+      const text = await upload(Buffer.from('hello'), 'text/plain');
+      assert.equal(text.status, 400);
+      const nothing = await call('POST', '/api/v1/admin/photos', { token });
+      assert.equal(nothing.status, 400);
+      assert.equal(uploads.length, 1);
+    } finally {
+      delete process.env.VERCEL_BLOB_API_URL;
+      blob.close();
+    }
   });
 
   test('public tours expose only name, photo and role of guides', async () => {

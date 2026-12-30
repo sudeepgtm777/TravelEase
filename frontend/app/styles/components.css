@@ -6,15 +6,6 @@ button.nav__el {
   padding: 0;
 }
 
-.btn--red {
-  background-color: red;
-  color: white;
-  border: none;
-  padding: 0.5rem 1rem;
-  border-radius: 10rem;
-  cursor: pointer;
-}
-
 /*
  * Alerts are placed by the toast library (sonner); .alert gives them their look.
  * "body" makes these rules stronger than the ones the library adds itself.

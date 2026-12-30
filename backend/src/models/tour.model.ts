@@ -171,11 +171,20 @@ tourSchema.virtual('reviews', {
 
 // Set once, so renaming a tour does not break links to it.
 tourSchema.pre('save', function () {
-  if (!this.slug) this.slug = slugFor(this.name);
+  // Names without Latin letters have no slug of their own.
+  if (!this.slug) this.slug = slugFor(this.name) || this.id;
 });
 
+// Hidden tours are invisible to every query, unless it asks for them.
+tourSchema.pre(
+  /^(find|countDocuments)/,
+  function (this: Query<unknown, Tour>) {
+    if (this.getOptions().includeHidden) return;
+    this.where({ secretTour: { $ne: true } });
+  },
+);
+
 tourSchema.pre(/^find/, function (this: Query<unknown, Tour>) {
-  this.where({ secretTour: { $ne: true } });
   // Tours are public, so only expose what the tour page shows about a guide.
   this.populate({ path: 'guides', select: 'name photo role' });
 });

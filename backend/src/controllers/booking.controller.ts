@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import { currentUser } from '../middleware/auth.middleware';
 import { BookingModel } from '../models/booking.model';
 import {
+  cancelBooking,
   confirmCheckoutSession,
   createCheckoutSession,
   handleStripeEvent,
@@ -57,7 +58,13 @@ export const getMyTours: RequestHandler = async (req, res) => {
 };
 
 export const getAllBookings = factory.getAll(BookingModel, {
-  filters: { tour: 'id', user: 'id', price: 'number', paid: 'boolean' },
+  filters: {
+    tour: 'id',
+    user: 'id',
+    price: 'number',
+    paid: 'boolean',
+    createdAt: 'date',
+  },
 });
 export const getBooking = factory.getOne(BookingModel);
 export const createBooking = factory.createOne(
@@ -68,4 +75,11 @@ export const updateBooking = factory.updateOne(
   BookingModel,
   updateBookingSchema,
 );
-export const deleteBooking = factory.deleteOne(BookingModel);
+
+export const deleteBooking: RequestHandler<{ id: string }> = async (
+  req,
+  res,
+) => {
+  await cancelBooking(req.params.id);
+  res.status(200).json({ status: 'success', data: null });
+};

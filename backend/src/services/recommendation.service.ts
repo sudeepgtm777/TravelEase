@@ -140,7 +140,11 @@ async function recommendByContent(
   booked: Set<string>,
   limit: number,
 ): Promise<Recommendation[]> {
-  const bookedTours = await TourModel.find({ _id: { $in: [...booked] } });
+  const bookedTours = await TourModel.find(
+    { _id: { $in: [...booked] } },
+    null,
+    { includeHidden: true },
+  );
   const preferences = new Set(
     bookedTours.flatMap((tour) => [...extractTourFeatures(tour)]),
   );
@@ -227,9 +231,12 @@ export async function getRecommendations(userId: string) {
   return { contentBased, collaborative };
 }
 
+/** Includes tours that were hidden after this user booked them. */
 export async function getBookedTours(userId: string): Promise<TourDocument[]> {
   const tourIds = await BookingModel.distinct('tour', { user: userId });
-  return TourModel.find({ _id: { $in: tourIds } });
+  return TourModel.find({ _id: { $in: tourIds } }, null, {
+    includeHidden: true,
+  });
 }
 
 const countBy = (tours: Tour[], label: (tour: Tour) => string) => {

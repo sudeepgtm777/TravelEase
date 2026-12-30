@@ -1,15 +1,10 @@
 import Link from 'next/link';
 import Icon from '@/components/Icon';
 import { formatMonth } from '@/lib/format';
+import { tourPhotoUrl } from '@/lib/photos';
 import type { TourSummary } from '@/lib/types';
-import DeleteTourButton from './DeleteTourButton';
 
-interface TourCardProps {
-  tour: TourSummary;
-  isAdmin: boolean;
-}
-
-export default function TourCard({ tour, isAdmin }: TourCardProps) {
+export default function TourCard({ tour }: { tour: TourSummary }) {
   const facts = [
     { icon: 'map-pin', text: tour.startLocation?.description },
     { icon: 'calendar', text: formatMonth(tour.startDates?.[0]) },
@@ -24,7 +19,7 @@ export default function TourCard({ tour, isAdmin }: TourCardProps) {
           <div className="card__picture-overlay">&nbsp;</div>
           <img
             className="card__picture-img"
-            src={`/img/tours/${tour.imageCover}`}
+            src={tourPhotoUrl(tour.imageCover)}
             alt={tour.name}
           />
         </div>
@@ -56,15 +51,18 @@ export default function TourCard({ tour, isAdmin }: TourCardProps) {
         <span className="card__footer-text">
           {`rating (${tour.ratingsQuantity})`}
         </span>
-        <Link
-          className="btn btn--green btn--small"
-          href={`/tour/${tour.slug}`}
-        >
-          Details
-        </Link>
+        {/* People who booked a tour still see it after it is hidden. */}
+        {tour.secretTour ? (
+          <span className="card__footer-text">No longer offered</span>
+        ) : (
+          <Link
+            className="btn btn--green btn--small"
+            href={`/tour/${tour.slug}`}
+          >
+            Details
+          </Link>
+        )}
       </div>
-
-      {isAdmin && <DeleteTourButton tourId={tour._id} tourName={tour.name} />}
     </div>
   );
 }

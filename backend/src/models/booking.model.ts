@@ -45,8 +45,17 @@ bookingSchema.index(
 );
 
 bookingSchema.pre(/^find/, function (this: Query<unknown, Booking>) {
-  this.populate({ path: 'user', select: 'name email photo' });
-  this.populate({ path: 'tour', select: 'name' });
+  // A booking still shows who and what it was for after either is switched off.
+  this.populate({
+    path: 'user',
+    select: 'name email photo',
+    options: { includeInactive: true },
+  });
+  this.populate({
+    path: 'tour',
+    select: 'name',
+    options: { includeHidden: true },
+  });
 });
 
 export const BookingModel = model<Booking>('Booking', bookingSchema);

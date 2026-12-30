@@ -7,11 +7,13 @@ import {
 } from '../models/user.model';
 import { AppError } from '../utils/appError';
 import logger from '../utils/logger';
+import type { LoginApp } from '../validations/user.validation';
 
 export interface GoogleProfile {
   googleId: string;
   email: string;
   name: string;
+  picture?: string;
 }
 
 let client: OAuth2Client | undefined;
@@ -24,28 +26,43 @@ export function getGoogleClient(): OAuth2Client {
     client = new OAuth2Client({
       clientId: env.GOOGLE_CLIENT_ID,
       clientSecret: env.GOOGLE_CLIENT_SECRET,
-      // Must be listed under "Authorized redirect URIs" in Google Cloud.
-      redirectUri: `${env.FRONTEND_URL}/auth/google/callback`,
     });
   }
   return client;
 }
 
+/** Must be listed under "Authorized redirect URIs" in Google Cloud. */
+function returnAddress(app: LoginApp): string {
+  const site = app === 'admin' ? env.ADMIN_URL : env.FRONTEND_URL;
+  if (!site) {
+    throw new AppError('The admin panel is not set up on this server.', 503);
+  }
+  return `${site}/auth/google/callback`;
+}
+
 /** Where to send a visitor to choose their Google account. */
-export const googleLoginUrl = (state: string): string =>
+export const googleLoginUrl = (state: string, app: LoginApp): string =>
   getGoogleClient().generateAuthUrl({
+    redirect_uri: returnAddress(app),
     scope: ['openid', 'email', 'profile'],
     prompt: 'select_account',
     state,
   });
 
 /** Swaps the one-time code from Google for the visitor's verified identity. */
-export async function getGoogleProfile(code: string): Promise<GoogleProfile> {
+export async function getGoogleProfile(
+  code: string,
+  app: LoginApp,
+): Promise<GoogleProfile> {
   const google = getGoogleClient();
+  const redirectUri = returnAddress(app);
 
   let payload;
   try {
-    const { tokens } = await google.getToken(code);
+    const { tokens } = await google.getToken({
+      code,
+      redirect_uri: redirectUri,
+    });
     const ticket = await google.verifyIdToken({
       idToken: tokens.id_token ?? '',
       audience: env.GOOGLE_CLIENT_ID,
@@ -68,26 +85,53 @@ export async function getGoogleProfile(code: string): Promise<GoogleProfile> {
     googleId: payload.sub,
     email,
     name: (payload.name?.trim() || email.split('@')[0]).slice(0, 100),
+    picture: pictureUrl(payload.picture),
   };
 }
 
+/** Google's address ends in a size of 96 pixels, too small for the account page. */
+const pictureUrl = (picture: string | undefined) =>
+  picture?.startsWith('https://')
+    ? picture.replace(/=s\d+-c$/, '=s256-c')
+    : undefined;
+
 const isAdminEmail = (email: string) => env.ADMIN_EMAILS.includes(email);
+
+/** The account for a Google login, or null when this is a new visitor. */
+async function findUser({ googleId, email }: GoogleProfile) {
+  const find = (filter: { googleId: string } | { email: string }) =>
+    UserModel.findOne(filter, '+active', { includeInactive: true });
+  return (await find({ googleId })) ?? (await find({ email }));
+}
+
+/**
+ * Logs in to the admin panel. Everyone else is refused before anything is
+ * saved, so visiting the panel never creates or changes an account.
+ */
+export async function findAdmin(profile: GoogleProfile): Promise<UserDocument> {
+  if (!isAdminEmail(profile.email)) {
+    const user = await findUser(profile);
+    // The role of an account that is not linked yet proves nothing.
+    if (user?.role !== 'admin' || user.googleId !== profile.googleId) {
+      throw new AppError('This Google account has no admin access.', 403);
+    }
+  }
+  return findOrCreateGoogleUser(profile);
+}
 
 /** Finds the account for a Google login, linking or creating it if needed. */
 export async function findOrCreateGoogleUser(
   profile: GoogleProfile,
 ): Promise<UserDocument> {
-  const { googleId, email, name } = profile;
-  const find = (filter: { googleId: string } | { email: string }) =>
-    UserModel.findOne(filter, '+active', { includeInactive: true });
-
-  const user = (await find({ googleId })) ?? (await find({ email }));
+  const { googleId, email, name, picture } = profile;
+  const user = await findUser(profile);
 
   if (!user) {
     return UserModel.create({
       googleId,
       email,
       name,
+      photo: picture,
       role: isAdminEmail(email) ? 'admin' : 'user',
     });
   }
@@ -102,10 +146,9 @@ export async function findOrCreateGoogleUser(
     );
   }
 
-  if (isAdminEmail(email) && user.role !== 'admin') {
-    user.role = 'admin';
-    await user.save({ validateModifiedOnly: true });
-  }
+  if (isAdminEmail(email)) user.role = 'admin';
+  if (picture) user.photo = picture;
+  await user.save({ validateModifiedOnly: true });
   return user;
 }
 
@@ -117,9 +160,10 @@ export async function findOrCreateGoogleUser(
  */
 async function linkToGoogle(
   user: UserDocument,
-  { googleId, email }: GoogleProfile,
+  { googleId, email, picture }: GoogleProfile,
 ): Promise<UserDocument> {
   user.googleId = googleId;
+  if (picture) user.photo = picture;
   if (isAdminEmail(email)) user.role = 'admin';
   else if (user.role === 'admin') user.role = 'user';
   // One second back, so the token issued right after this stays valid.
