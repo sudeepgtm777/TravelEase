@@ -83,6 +83,7 @@ export interface Review {
   review: string;
   rating: number;
   createdAt: string;
+  hidden?: boolean;
   tour: { _id: string; name: string } | null;
   user: Pick<User, '_id' | 'name' | 'photo'> | null;
 }
