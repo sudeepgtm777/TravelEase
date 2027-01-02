@@ -14,9 +14,11 @@ import { BookingModel } from '../models/booking.model';
 import { CancelledPaymentModel } from '../models/cancelledPayment.model';
 import { ReviewModel } from '../models/review.model';
 import { TourModel } from '../models/tour.model';
+import { EmailCodeModel } from '../models/emailCode.model';
 import { UserModel, type UserRole } from '../models/user.model';
 import { recordPaidSession } from '../services/booking.service';
 import { getGoogleClient } from '../services/google.service';
+import * as otpEmail from '../services/otpEmail.service';
 import { getStripe } from '../services/stripe.service';
 
 const visitor = (ip: string, secret = 'proxy-secret') => ({
@@ -163,6 +165,7 @@ describe('API', { skip }, () => {
       ReviewModel,
       BookingModel,
       CancelledPaymentModel,
+      EmailCodeModel,
     ]) {
       await (model as mongoose.Model<unknown>).deleteMany();
     }
@@ -317,13 +320,194 @@ describe('API', { skip }, () => {
     assert.equal(operator.status, 400);
   });
 
-  test('password routes are gone', async () => {
-    for (const path of ['signup', 'login', 'forgotPassword']) {
-      const { status } = await call('POST', `/api/v1/users/${path}`, {
-        body: { email: 'sitasharma@gmail.com', password: 'password1' },
-      });
-      assert.ok([401, 404].includes(status), `${path} answered ${status}`);
-    }
+  test('email signup needs a correct code, then a password', async () => {
+    const codes: string[] = [];
+    mock.method(otpEmail, 'sendOtpEmail', async (_to: string, code: string) => {
+      codes.push(code);
+    });
+    const headers = visitor('198.51.100.40');
+    const email = 'newmail@gmail.com';
+
+    const early = await call('POST', '/api/v1/users/login', {
+      body: { email, password: 'password1' },
+      headers,
+    });
+    assert.equal(early.status, 401);
+
+    const signup = await call('POST', '/api/v1/users/signup', {
+      body: { name: 'New Mail', email },
+      headers,
+    });
+    assert.equal(signup.status, 200);
+    assert.equal(await UserModel.countDocuments(), 0);
+    assert.match(codes[0], /^\d{6}$/);
+
+    const wrong = await call('POST', '/api/v1/users/verify-email', {
+      body: { email, code: '000000', purpose: 'signup' },
+      headers,
+    });
+    assert.equal(wrong.status, 400);
+
+    const verified = await call('POST', '/api/v1/users/verify-email', {
+      body: { email, code: codes[0], purpose: 'signup' },
+      headers,
+    });
+    assert.equal(verified.status, 200);
+    assert.equal(typeof verified.body.setupToken, 'string');
+
+    const created = await call('POST', '/api/v1/users/set-password', {
+      body: { setupToken: verified.body.setupToken, password: 'password1' },
+      headers,
+    });
+    assert.equal(created.status, 200);
+    assert.equal(created.body.data.user.email, email);
+    assert.equal(created.body.data.user.name, 'New Mail');
+    assert.ok(!JSON.stringify(created.body).includes('password1'));
+    assert.equal((await me(created.body.token)).status, 200);
+
+    const again = await call('POST', '/api/v1/users/login', {
+      body: { email, password: 'password1' },
+      headers,
+    });
+    assert.equal(again.status, 200);
+
+    const bad = await call('POST', '/api/v1/users/login', {
+      body: { email, password: 'wrong-password' },
+      headers: visitor('198.51.100.41'),
+    });
+    assert.equal(bad.status, 401);
+  });
+
+  test('an expired or reused email code is refused', async () => {
+    const codes: string[] = [];
+    mock.method(otpEmail, 'sendOtpEmail', async (_to: string, code: string) => {
+      codes.push(code);
+    });
+    const headers = visitor('198.51.100.42');
+    const email = 'expire@gmail.com';
+    await call('POST', '/api/v1/users/signup', {
+      body: { name: 'Expire', email },
+      headers,
+    });
+    await EmailCodeModel.updateOne(
+      { email },
+      { expiresAt: new Date(Date.now() - 1000) },
+    );
+    const expired = await call('POST', '/api/v1/users/verify-email', {
+      body: { email, code: codes[0], purpose: 'signup' },
+      headers,
+    });
+    assert.equal(expired.status, 400);
+
+    await EmailCodeModel.deleteMany();
+    await call('POST', '/api/v1/users/signup', {
+      body: { name: 'Expire', email },
+      headers,
+    });
+    const first = await call('POST', '/api/v1/users/verify-email', {
+      body: { email, code: codes[1], purpose: 'signup' },
+      headers,
+    });
+    assert.equal(first.status, 200);
+    const reused = await call('POST', '/api/v1/users/verify-email', {
+      body: { email, code: codes[1], purpose: 'signup' },
+      headers,
+    });
+    assert.equal(reused.status, 400);
+  });
+
+  test('a password can be reset with a new code', async () => {
+    const codes: string[] = [];
+    mock.method(otpEmail, 'sendOtpEmail', async (_to: string, code: string) => {
+      codes.push(code);
+    });
+    const headers = visitor('198.51.100.43');
+    const email = 'resetme@gmail.com';
+    await call('POST', '/api/v1/users/signup', {
+      body: { name: 'Reset Me', email },
+      headers,
+    });
+    const verified = await call('POST', '/api/v1/users/verify-email', {
+      body: { email, code: codes[0], purpose: 'signup' },
+      headers,
+    });
+    await call('POST', '/api/v1/users/set-password', {
+      body: { setupToken: verified.body.setupToken, password: 'password1' },
+      headers,
+    });
+
+    const unknown = await call('POST', '/api/v1/users/forgot-password', {
+      body: { email: 'nobody@gmail.com' },
+      headers,
+    });
+    assert.equal(unknown.status, 200);
+    assert.equal(codes.length, 1);
+
+    await EmailCodeModel.deleteMany();
+    const forgot = await call('POST', '/api/v1/users/forgot-password', {
+      body: { email },
+      headers,
+    });
+    assert.equal(forgot.status, 200);
+    const checked = await call('POST', '/api/v1/users/verify-email', {
+      body: { email, code: codes[1], purpose: 'reset' },
+      headers,
+    });
+    const reset = await call('POST', '/api/v1/users/reset-password', {
+      body: { setupToken: checked.body.setupToken, password: 'password2' },
+      headers,
+    });
+    assert.equal(reset.status, 200);
+    const old = await call('POST', '/api/v1/users/login', {
+      body: { email, password: 'password1' },
+      headers: visitor('198.51.100.44'),
+    });
+    assert.equal(old.status, 401);
+    const next = await call('POST', '/api/v1/users/login', {
+      body: { email, password: 'password2' },
+      headers: visitor('198.51.100.45'),
+    });
+    assert.equal(next.status, 200);
+  });
+
+  test('email login on the admin panel refuses anyone who is not an admin', async () => {
+    const codes: string[] = [];
+    mock.method(otpEmail, 'sendOtpEmail', async (_to: string, code: string) => {
+      codes.push(code);
+    });
+    const headers = visitor('198.51.100.46');
+    const refused = await call('POST', '/api/v1/users/signup', {
+      body: { name: 'Visitor', email: 'visitor@gmail.com', app: 'admin' },
+      headers,
+    });
+    assert.equal(refused.status, 403);
+    assert.equal(codes.length, 0);
+    assert.equal(await UserModel.countDocuments(), 0);
+
+    const boss = await call('POST', '/api/v1/users/signup', {
+      body: { name: 'Boss', email: 'boss@gmail.com', app: 'admin' },
+      headers,
+    });
+    assert.equal(boss.status, 200);
+    const verified = await call('POST', '/api/v1/users/verify-email', {
+      body: {
+        email: 'boss@gmail.com',
+        code: codes[0],
+        purpose: 'signup',
+        app: 'admin',
+      },
+      headers,
+    });
+    const created = await call('POST', '/api/v1/users/set-password', {
+      body: {
+        setupToken: verified.body.setupToken,
+        password: 'password1',
+        app: 'admin',
+      },
+      headers,
+    });
+    assert.equal(created.status, 200);
+    assert.equal(created.body.data.user.role, 'admin');
   });
 
   test('updateMe cannot change protected fields', async () => {
