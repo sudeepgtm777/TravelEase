@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import {
   Schema,
   model,
@@ -21,10 +22,14 @@ export interface User {
   /** Logins from before this moment are no longer accepted. */
   passwordChangedAt?: Date;
   active: boolean;
+  /** True after Google login, or after the email code was accepted. */
+  emailVerified: boolean;
+  password?: string;
 }
 
 interface UserMethods {
   sessionEnded(jwtIssuedAt: number): boolean;
+  passwordMatches(candidate: string): Promise<boolean>;
 }
 
 type UserModel = Model<User, object, UserMethods>;
@@ -32,15 +37,16 @@ export type UserDocument = HydratedDocument<User, UserMethods>;
 
 /** Still stored on accounts whose owner has not logged in with Google yet. */
 export const LEGACY_PASSWORD_FIELDS = [
-  'password',
   'passwordResetToken',
   'passwordResetExpires',
 ];
 
 const PRIVATE_FIELDS = [
   ...LEGACY_PASSWORD_FIELDS,
+  'password',
   'googleId',
   'passwordChangedAt',
+  'emailVerified',
   'active',
   '__v',
 ];
@@ -68,6 +74,8 @@ const userSchema = new Schema<User, UserModel, UserMethods>(
     googleId: { type: String, unique: true, sparse: true },
     passwordChangedAt: Date,
     active: { type: Boolean, default: true, select: false },
+    emailVerified: { type: Boolean, default: false },
+    password: { type: String, select: false },
   },
   {
     toJSON: {
@@ -89,9 +97,21 @@ userSchema.pre(
   },
 );
 
+userSchema.pre('save', async function () {
+  if (!this.isModified('password') || !this.password) return;
+  this.password = await bcrypt.hash(this.password, 12);
+  // One second back, so the token issued right after this stays valid.
+  this.passwordChangedAt = new Date(Date.now() - 1000);
+});
+
 userSchema.methods.sessionEnded = function (jwtIssuedAt) {
   if (!this.passwordChangedAt) return false;
   return jwtIssuedAt < Math.floor(this.passwordChangedAt.getTime() / 1000);
+};
+
+userSchema.methods.passwordMatches = async function (candidate) {
+  if (!this.password) return false;
+  return bcrypt.compare(candidate, this.password);
 };
 
 export const UserModel = model<User, UserModel>('User', userSchema);
