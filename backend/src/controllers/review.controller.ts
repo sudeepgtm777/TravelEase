@@ -73,4 +73,26 @@ export const requireReviewOwner: RequestHandler<{ id: string }> = async (
 
 export const getReview = factory.getOne(ReviewModel);
 export const updateReview = factory.updateOne(ReviewModel, updateReviewSchema);
-export const deleteReview = factory.deleteOne(ReviewModel);
+
+/**
+ * An admin hide keeps the review for its author. The author can still delete
+ * their own review, and that removes it for everyone.
+ */
+export const deleteReview: RequestHandler<{ id: string }> = async (req, res) => {
+  const user = currentUser(req);
+  if (user.role === 'admin') {
+    const review = await ReviewModel.findById(req.params.id);
+    if (!review) throw new AppError('No document found with Id!!', 404);
+    review.hidden = true;
+    await review.save({ validateModifiedOnly: true });
+    res.status(200).json({ status: 'success', data: null });
+    return;
+  }
+
+  const review = await ReviewModel.findOneAndDelete({
+    _id: req.params.id,
+    user: user._id,
+  });
+  if (!review) throw new AppError('No document found with Id!!', 404);
+  res.status(200).json({ status: 'success', data: null });
+};
