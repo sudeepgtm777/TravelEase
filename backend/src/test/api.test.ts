@@ -946,6 +946,56 @@ describe('API', { skip }, () => {
     assert.deepEqual(await ratings(), [0, 4.5]);
   });
 
+  test('an admin hide keeps the review for its author only', async () => {
+    const author = await login('sitasharma');
+    const other = await login('ramsharma');
+    const admin = await login('adminperson', 'admin');
+    const tour = await createTour('Hidden Review Walk');
+    await BookingModel.create({ tour: tour.id, user: author.id, price: 1 });
+    const created = await call('POST', '/api/v1/reviews/submitReview', {
+      token: author.token,
+      body: { tour: tour.id, review: 'Keep this', rating: 4 },
+    });
+    assert.equal(created.status, 201);
+
+    const hidden = await call(
+      'DELETE',
+      `/api/v1/reviews/${created.body.data.data._id}`,
+      { token: admin.token },
+    );
+    assert.equal(hidden.status, 200);
+
+    const publicTour = await call(
+      'GET',
+      '/api/v1/tours/slug/hidden-review-walk',
+    );
+    assert.equal(publicTour.body.data.data.reviews.length, 0);
+    assert.equal(publicTour.body.data.data.ratingsQuantity, 0);
+    assert.equal(publicTour.body.data.data.ratingsAverage, 4.5);
+
+    const otherTour = await call(
+      'GET',
+      '/api/v1/tours/slug/hidden-review-walk',
+      { token: other.token },
+    );
+    assert.equal(otherTour.body.data.data.reviews.length, 0);
+
+    const authorTour = await call(
+      'GET',
+      '/api/v1/tours/slug/hidden-review-walk',
+      { token: author.token },
+    );
+    assert.equal(authorTour.body.data.data.reviews.length, 1);
+    assert.equal(authorTour.body.data.data.reviews[0].review, 'Keep this');
+    assert.equal(authorTour.body.data.data.reviews[0].hidden, true);
+
+    const again = await call('POST', '/api/v1/reviews/submitReview', {
+      token: author.token,
+      body: { tour: tour.id, review: 'Another', rating: 5 },
+    });
+    assert.equal(again.status, 400);
+  });
+
   test('checkout sends Stripe the tour, price and return address', async () => {
     const user = await login('sitasharma');
     const tour = await createTour('Cheap Valley Walk');

@@ -43,6 +43,27 @@ export const protect: RequestHandler = async (req, _res, next) => {
   next();
 };
 
+/**
+ * Loads the user when a valid login is present. A missing or expired login
+ * leaves the request as a guest, so public pages still open.
+ */
+export const identify: RequestHandler = async (req, _res, next) => {
+  const token = req.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
+  if (!token) {
+    next();
+    return;
+  }
+
+  try {
+    const { id, issuedAt } = verifyToken(token);
+    const user = await UserModel.findById(id);
+    if (user && !user.sessionEnded(issuedAt)) req.user = user;
+  } catch {
+    // The tour page is public, so a bad token is treated as no login.
+  }
+  next();
+};
+
 /** The logged-in user, for handlers that run after `protect`. */
 export function currentUser(req: Request): UserDocument {
   if (!req.user) {

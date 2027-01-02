@@ -65,6 +65,7 @@ export default async function ReviewsPage({
             `${review.rating} / 5`,
             <p key="text" className="max-w-md min-w-56 whitespace-normal">
               {review.review}
+              {review.hidden ? ' (hidden)' : ''}
             </p>,
             formatDate(review.createdAt),
             <DeleteReviewButton key="actions" review={review} />,

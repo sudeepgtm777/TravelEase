@@ -40,6 +40,9 @@ export interface Review {
   _id: string;
   review: string;
   rating: number;
+  createdAt: string;
+  /** True when an admin removed the review from the public tour page. */
+  hidden?: boolean;
   /** Null when the reviewer's account no longer exists. */
   user: { _id: string; name: string; photo: string } | null;
 }

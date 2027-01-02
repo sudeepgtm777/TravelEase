@@ -11,6 +11,8 @@ export interface Review {
   review: string;
   rating: number;
   createdAt: Date;
+  /** Set when an admin removes the review from the website. */
+  hidden: boolean;
   tour: Types.ObjectId;
   user: Types.ObjectId;
 }
@@ -25,6 +27,7 @@ const reviewSchema = new Schema<Review>(
     },
     rating: { type: Number, min: 1, max: 5 },
     createdAt: { type: Date, default: Date.now },
+    hidden: { type: Boolean, default: false },
     tour: {
       type: Schema.Types.ObjectId,
       ref: 'Tour',
@@ -51,7 +54,7 @@ export async function updateTourRatings(tourId: Types.ObjectId) {
     count: number;
     average: number;
   }>([
-    { $match: { tour: tourId } },
+    { $match: { tour: tourId, hidden: { $ne: true } } },
     {
       $group: {
         _id: '$tour',
@@ -80,5 +83,14 @@ reviewSchema.post(
     if (review) await updateTourRatings(review.tour);
   },
 );
+
+/** Public tour pages hide admin-removed reviews, except from their author. */
+export const tourReviewPopulate = (viewerId?: string) => ({
+  path: 'reviews',
+  match: viewerId
+    ? { $or: [{ hidden: { $ne: true } }, { user: viewerId }] }
+    : { hidden: { $ne: true } },
+  options: { sort: { createdAt: -1 as const } },
+});
 
 export const ReviewModel = model<Review>('Review', reviewSchema);

@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { tourReviewPopulate } from '../models/review.model';
 import { TourModel } from '../models/tour.model';
 import { AppError } from '../utils/appError';
 import { listDocuments, type ListOptions } from '../utils/listQuery';
@@ -52,16 +53,20 @@ export const getTopTours: RequestHandler = async (req, res) => {
   factory.sendList(res, docs);
 };
 
-export const getTour = factory.getOne(TourModel, {
-  populate: { path: 'reviews' },
-});
+export const getTour: RequestHandler<{ id: string }> = async (req, res) => {
+  const tour = await TourModel.findById(req.params.id).populate(
+    tourReviewPopulate(req.user?.id),
+  );
+  if (!tour) throw new AppError('No document found with Id!!', 404);
+  factory.sendDocument(res, tour);
+};
 
 export const getTourBySlug: RequestHandler<{ slug: string }> = async (
   req,
   res,
 ) => {
   const tour = await TourModel.findOne({ slug: req.params.slug }).populate(
-    'reviews',
+    tourReviewPopulate(req.user?.id),
   );
   if (!tour) throw new AppError('There is no tour with that name!!', 404);
   factory.sendDocument(res, tour);
