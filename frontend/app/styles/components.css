@@ -181,3 +181,152 @@ body [data-sonner-toast] {
   padding: 8px 12px;
   cursor: pointer;
 }
+
+/* Phone and tablet menu. The desktop header keeps its links in the bar. */
+.header__menu-btn,
+.header__drawer {
+  display: none;
+}
+
+body.menu-open {
+  overflow: hidden;
+}
+
+@media only screen and (max-width: 800px) {
+  .header {
+    justify-content: space-between;
+  }
+
+  .header .nav--tours,
+  .header .nav--user {
+    display: none;
+  }
+
+  .header__menu-btn {
+    display: inline-flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 4.4rem;
+    height: 4.4rem;
+    padding: 0.8rem;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .header__menu-btn span {
+    display: block;
+    height: 2px;
+    width: 100%;
+    background: #f7f7f7;
+    border-radius: 2px;
+  }
+
+  .header__drawer {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  .header__drawer--open {
+    pointer-events: auto;
+    visibility: visible;
+  }
+
+  .header__drawer-backdrop {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: rgba(20, 28, 28, 0.45);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  .header__drawer--open .header__drawer-backdrop {
+    opacity: 1;
+  }
+
+  .header__drawer-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: min(32rem, 86vw);
+    height: 100%;
+    background: #fff;
+    box-shadow: -1rem 0 3rem rgba(0, 0, 0, 0.18);
+    display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 0.2s ease;
+    overflow-y: auto;
+  }
+
+  .header__drawer--open .header__drawer-panel {
+    transform: translateX(0);
+  }
+
+  .header__drawer-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.2rem;
+    padding: 1.6rem 1.8rem;
+    border-bottom: 1px solid #eee;
+  }
+
+  .header__drawer-title,
+  .header__drawer-user {
+    display: inline-flex;
+    align-items: center;
+    color: #334445;
+    font-size: 1.8rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .header__drawer-user .nav__user-img {
+    height: 3.6rem;
+    width: 3.6rem;
+    margin-right: 1rem;
+  }
+
+  .header__drawer-close {
+    border: 0;
+    background: transparent;
+    color: #334445;
+    font-size: 3.2rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 0.4rem;
+  }
+
+  .header__drawer-link,
+  .header__drawer-panel .nav__el--logout {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 1.6rem 1.8rem;
+    border: 0;
+    border-bottom: 1px solid #f0f0f0;
+    background: transparent;
+    color: #334445;
+    font-family: inherit;
+    font-size: 1.7rem;
+    font-weight: 400;
+    text-align: left;
+    text-decoration: none;
+    text-transform: none;
+    cursor: pointer;
+  }
+
+  .header__drawer-link:hover,
+  .header__drawer-panel .nav__el--logout:hover {
+    background: #f7f7f7;
+    transform: none;
+    text-shadow: none;
+  }
+}
