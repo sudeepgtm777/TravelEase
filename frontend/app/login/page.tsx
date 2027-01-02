@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import EmailLoginForm from '@/components/auth/EmailLoginForm';
 import GoogleLoginButton from '@/components/auth/GoogleLoginButton';
 import { loginErrorMessage } from '@/lib/login-errors';
 import { safeReturnUrl } from '@/lib/return-url';
@@ -8,6 +9,7 @@ export const metadata: Metadata = { title: 'Login into account' };
 export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
   const { returnUrl, error } = await searchParams;
   const message = loginErrorMessage(error);
+  const next = safeReturnUrl(returnUrl);
   return (
     <main className="main">
       <div className="login-form">
@@ -17,10 +19,9 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
             {message}
           </p>
         )}
-        <GoogleLoginButton returnUrl={safeReturnUrl(returnUrl)} />
-        <p className="form__hint login-form__note">
-          New here? Your account is created the first time you log in.
-        </p>
+        <GoogleLoginButton returnUrl={next} />
+        <p className="form__hint login-form__or">or use your email</p>
+        <EmailLoginForm returnUrl={next} />
       </div>
     </main>
   );
