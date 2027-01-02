@@ -132,13 +132,18 @@ export async function findOrCreateGoogleUser(
       email,
       name,
       photo: picture,
+      emailVerified: true,
       role: isAdminEmail(email) ? 'admin' : 'user',
     });
   }
   if (user.active === false) {
     throw new AppError('This account has been deactivated.', 403);
   }
-  if (!user.googleId) return linkToGoogle(user, profile);
+  if (!user.googleId) {
+    return user.emailVerified
+      ? linkVerifiedAccount(user, profile)
+      : linkToGoogle(user, profile);
+  }
   if (user.googleId !== googleId) {
     throw new AppError(
       'This email address belongs to another Google account.',
@@ -148,6 +153,20 @@ export async function findOrCreateGoogleUser(
 
   if (isAdminEmail(email)) user.role = 'admin';
   if (picture) user.photo = picture;
+  user.emailVerified = true;
+  await user.save({ validateModifiedOnly: true });
+  return user;
+}
+
+/** A password account already proved this email, so Google is only added to it. */
+async function linkVerifiedAccount(
+  user: UserDocument,
+  { googleId, email, picture }: GoogleProfile,
+): Promise<UserDocument> {
+  user.googleId = googleId;
+  user.emailVerified = true;
+  if (picture) user.photo = picture;
+  if (isAdminEmail(email)) user.role = 'admin';
   await user.save({ validateModifiedOnly: true });
   return user;
 }
@@ -163,11 +182,13 @@ async function linkToGoogle(
   { googleId, email, picture }: GoogleProfile,
 ): Promise<UserDocument> {
   user.googleId = googleId;
+  user.emailVerified = true;
   if (picture) user.photo = picture;
   if (isAdminEmail(email)) user.role = 'admin';
   else if (user.role === 'admin') user.role = 'user';
   // One second back, so the token issued right after this stays valid.
   user.passwordChangedAt = new Date(Date.now() - 1000);
+  user.set('password', undefined);
   for (const field of LEGACY_PASSWORD_FIELDS) {
     user.set(field, undefined, { strict: false });
   }
