@@ -38,7 +38,7 @@ export default function ProfileForm({ user }: { user: User }) {
       />
       <FormField
         id="email"
-        label="Email address (from your Google account)"
+        label="Email address"
         type="email"
         value={user.email}
         readOnly

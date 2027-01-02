@@ -68,6 +68,10 @@ const envSchema = z.object({
   BREVO_PORT: z.coerce.number().optional(),
   BREVO_USER: z.string().optional(),
   BREVO_PASSWORD: z.string().optional(),
+
+  // Sends the codes that verify an email address. The key must stay secret.
+  RESEND_API_KEY: z.string().optional(),
+  RESEND_FROM_EMAIL: z.email().optional(),
 });
 
 // "KEY=" in a .env file means "not set", not "set to an empty string".

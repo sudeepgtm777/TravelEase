@@ -19,11 +19,18 @@ export async function proxyToBackend(
   segments: string[],
 ): Promise<Response> {
   if (segments.some((part) => part === '.' || part === '..')) return notFound();
-  // Answers with a login token, which must never reach the browser. Logins go
-  // through /auth/google/callback, which keeps the token in an httpOnly cookie.
+  // These answer with a login token or a setup token, which must never reach
+  // the browser. The /api/auth routes keep those tokens in httpOnly cookies.
+  const blocked = new Set([
+    'google',
+    'login',
+    'verify-email',
+    'set-password',
+    'reset-password',
+  ]);
   if (
     segments[0]?.toLowerCase() === 'users' &&
-    segments[1]?.toLowerCase() === 'google'
+    blocked.has(segments[1]?.toLowerCase() ?? '')
   ) {
     return notFound();
   }

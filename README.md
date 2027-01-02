@@ -60,8 +60,9 @@ can log in to them.
 
 ### Google login
 
-People log in with Google only. An account is created at the first login, or found
-by its email address if it already exists.
+People can log in with Google, or with an email address and a password. A Google
+account is created at the first login, or found by its email address if it already
+exists.
 
 1. In [Google Cloud](https://console.cloud.google.com/auth/clients), create an OAuth
    client of type **Web application**.
@@ -76,7 +77,21 @@ by its email address if it already exists.
 and the admin panel, because Google sends them back there.
 
 The profile picture is the one from the Google account. It is refreshed at every
-login.
+login. An email account uses the default picture until that person later logs in
+with Google.
+
+### Email login
+
+A new email account is not created until the person enters the 6-digit code sent
+to that address. After that they choose a password, and later logins use the email
+and password. Forgot password sends a new code.
+
+Put `RESEND_API_KEY` and `RESEND_FROM_EMAIL` in `backend/.env`. The from address
+must belong to a domain that is verified in Resend. The website and the admin
+panel do not need these values.
+
+The admin panel accepts email login only for an admin account, or for an address
+in `ADMIN_EMAILS`.
 
 ### Admin panel
 
@@ -140,7 +155,9 @@ Create three Vercel projects from this repository:
    `admin/.env.example`, with the same values as for the website.
 5. **Google:** add the redirect URIs of both addresses, see
    [Google login](#google-login).
-6. **Stripe:** add a webhook for `https://<your-api>/api/v1/bookings/webhook`
+6. **Email codes:** add `RESEND_API_KEY` and `RESEND_FROM_EMAIL` to the API
+   project, then redeploy it.
+7. **Stripe:** add a webhook for `https://<your-api>/api/v1/bookings/webhook`
    with the events `checkout.session.completed` and
    `checkout.session.async_payment_succeeded`. Put its signing secret in the
    API's `STRIPE_WEBHOOK_SECRET`.
@@ -174,6 +191,6 @@ each suggests up to 2 tours you have not booked.
 
 **New users** have no bookings to compare, so they see the highest-rated tours.
 
-## Authors
+## Author
 
 Sudeep Gautam

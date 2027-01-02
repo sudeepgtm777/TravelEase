@@ -64,9 +64,27 @@ body [data-sonner-toast] {
   width: 2rem;
   height: 2rem;
 }
-.login-form__note {
+.login-form__note,
+.login-form__or,
+.login-form__links {
   margin-top: 2.5rem;
   text-align: center;
+}
+.login-form__or {
+  margin: 2.5rem 0;
+}
+.login-form__links a,
+.login-form__text-button {
+  color: #206387;
+  background: none;
+  border: none;
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
+}
+.login-form__links a:hover,
+.login-form__text-button:hover {
+  color: #445276;
 }
 
 .star-rating {

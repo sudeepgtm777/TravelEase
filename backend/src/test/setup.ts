@@ -34,4 +34,6 @@ Object.assign(process.env, {
   STRIPE_WEBHOOK_SECRET: 'whsec_fake',
   EMAIL_HOST: '127.0.0.1',
   EMAIL_PORT: '1',
+  RESEND_API_KEY: 're_test_key',
+  RESEND_FROM_EMAIL: 'TravelEase@example.com',
 });
