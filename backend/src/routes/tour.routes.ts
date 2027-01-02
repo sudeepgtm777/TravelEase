@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import * as tours from '../controllers/tour.controller';
-import { protect, restrictTo } from '../middleware/auth.middleware';
+import { identify, protect, restrictTo } from '../middleware/auth.middleware';
 import reviewRoutes from './review.routes';
 
 const router = Router();
@@ -20,9 +20,9 @@ router.get(
   tours.getToursWithin,
 );
 router.get('/distances/:latlng/unit/:unit', tours.getDistances);
-router.get('/slug/:slug', tours.getTourBySlug);
+router.get('/slug/:slug', identify, tours.getTourBySlug);
 
 router.get('/', tours.getAllTours);
-router.get('/:id', tours.getTour);
+router.get('/:id', identify, tours.getTour);
 
 export default router;
